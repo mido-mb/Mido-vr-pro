@@ -49,6 +49,8 @@ import com.example.ui.theme.SilverRank
 import com.example.ui.theme.TacticalSurface
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.VoidNavy
+import com.example.data.hideFaceInBodyPhoto
+import com.example.data.bodySignature
 
 @Composable
 fun LeaderboardScreen(
@@ -154,7 +156,7 @@ fun LeaderboardScreen(
                                                 color = if (idx == 0) GoldRank else ElectricCyan,
                                                 fontWeight = FontWeight.Bold
                                             )
-                                            AvatarCircle(entry.facePhotoBase64, 34.dp, ElectricCyan)
+                                            AvatarCircle(hideFaceInBodyPhoto(entry.bodyPhotoBase64), 34.dp, ElectricCyan)
                                             Column {
                                                 Text(
                                                     text = if (isMe) "${entry.displayName} (أنت)" else entry.displayName,
@@ -209,7 +211,7 @@ private fun PodiumCard(rank: Int, entry: LeaderboardEntry, metricValue: String, 
                     Text("$rank", color = VoidNavy, fontWeight = FontWeight.Bold)
                 }
             }
-            AvatarCircle(entry.facePhotoBase64, 42.dp, color)
+            AvatarCircle(hideFaceInBodyPhoto(entry.bodyPhotoBase64), 42.dp, color)
             Column(modifier = Modifier.weight(1f)) {
                 Text(entry.displayName, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
                 Text(metricValue, style = MaterialTheme.typography.labelMedium, color = color)

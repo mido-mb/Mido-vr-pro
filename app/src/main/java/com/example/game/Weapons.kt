@@ -64,6 +64,10 @@ data class WeaponSpec(
     val accentColor: Color,
     val muzzleColor: Color,
     val unlockPoints: Int = 0
+    WeaponSpec("aurora_pulse", "Aurora Pulse", "Original energy carbine with a bright exact-crosshair tracer.", 34, 650, 28, 0.12f, Color(0xFF69F0AE), 2400, "Energy"),
+    WeaponSpec("dune_viper", "Dune Viper", "Original precision rifle for long sight lines.", 72, 1100, 8, 0.30f, Color(0xFFFFD54F), 3600, "Precision"),
+    WeaponSpec("harbor_wave", "Harbor Wave", "Original close-range scatter blaster.", 18, 520, 18, 0.08f, Color(0xFF40C4FF), 1900, "Scatter"),
+
 )
 
 object WeaponArsenal {
@@ -327,3 +331,12 @@ object WeaponArsenal {
     fun byId(id: String): WeaponSpec =
         all.firstOrNull { it.id == id } ?: all.first()
 }
+
+
+data class ShieldSpec(val id: String, val name: String, val description: String, val capacity: Int, val rechargePerSecond: Int, val color: Color, val price: Int)
+
+val shieldCatalog: List<ShieldSpec> = listOf(
+    ShieldSpec("aegis_bloom", "Aegis Bloom", "Original balanced energy shield.", 60, 8, Color(0xFF69F0AE), 1200),
+    ShieldSpec("solar_ward", "Solar Ward", "Original high-capacity shield with slower recharge.", 100, 5, Color(0xFFFFD54F), 2200),
+    ShieldSpec("tide_guard", "Tide Guard", "Original fast-recharge shield for mobile play.", 45, 14, Color(0xFF40C4FF), 1600)
+)

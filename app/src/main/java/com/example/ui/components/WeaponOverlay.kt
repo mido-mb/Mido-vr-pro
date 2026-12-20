@@ -106,6 +106,28 @@ fun FirstPersonWeaponAndReticle(
             )
         }
 
+        if (tracerAlpha > 0.01f) {
+            // Bullet head travels muzzle -> exact crosshair centre, no spread.
+            val bulletStart = Offset(weaponOrigin.x - 235f, weaponOrigin.y - 215f)
+            val exactCrosshair = Offset(cx, cy)
+            val bulletProgress = ((1f - tracerAlpha) * 2.2f).coerceIn(0f, 1f)
+            val bulletHead = Offset(
+                bulletStart.x + (exactCrosshair.x - bulletStart.x) * bulletProgress,
+                bulletStart.y + (exactCrosshair.y - bulletStart.y) * bulletProgress
+            )
+            val trailProgress = maxOf(0f, bulletProgress - 0.22f)
+            val trailStart = Offset(
+                bulletStart.x + (exactCrosshair.x - bulletStart.x) * trailProgress,
+                bulletStart.y + (exactCrosshair.y - bulletStart.y) * trailProgress
+            )
+            drawLine(weapon.muzzleColor.copy(alpha = 0.95f), trailStart, bulletHead, strokeWidth = 7f, cap = StrokeCap.Round)
+            drawCircle(Color.White, radius = 7f, center = bulletHead)
+            drawCircle(weapon.muzzleColor, radius = 11f, center = bulletHead, alpha = 0.55f)
+            if (bulletProgress > 0.92f) {
+                drawCircle(weapon.muzzleColor, radius = 16f, center = exactCrosshair, style = Stroke(width = 3f))
+            }
+        }
+
         // Sniper / ADS tactical optic vignette
         if (isAdsActive && weapon.silhouette == WeaponSilhouette.SNIPER_BOLT) {
             drawSniperScopeOverlay(cx, cy, size)

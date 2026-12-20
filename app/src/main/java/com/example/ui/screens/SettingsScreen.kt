@@ -62,6 +62,11 @@ import com.example.ui.theme.GoldRank
 import com.example.ui.theme.TacticalSurface
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.VoidNavy
+import com.example.data.hideFaceInBodyPhoto
+import java.security.MessageDigest
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 
 @Composable
 fun SettingsScreen(
@@ -243,7 +248,38 @@ fun SettingsScreen(
         }
 
         // Owner-only In-App Forced Update Publisher
-        if (isAdminOwner) {
+                    if (isAdminOwner && !publishUnlocked) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1F2E)),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Owner Publishing Panel", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Locked. Enter the owner code to publish updates.", color = Color.LightGray, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = publishCode,
+                            onValueChange = { publishCode = it.filter { c -> c.isDigit() }; publishCodeError = false },
+                            label = { Text("Owner code") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            isError = publishCodeError,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (publishCodeError) Text("Incorrect code.", color = Color(0xFFFF5252), fontSize = 12.sp)
+                        Button(
+                            onClick = {
+                                val digest = MessageDigest.getInstance("SHA-256").digest(publishCode.toByteArray())
+                                val hex = digest.joinToString("") { "%02x".format(it) }
+                                if (hex == "eac64e8d6c2b21d16a02082b779f8f47b5a9d14c9c900cbdf36f1b0a2b16d0ef") publishUnlocked = true else publishCodeError = true
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Unlock publishing panel") }
+                    }
+                }
+            }
+if (isAdminOwner && publishUnlocked) {
             Surface(
                 color = TacticalSurface,
                 shape = RoundedCornerShape(20.dp),

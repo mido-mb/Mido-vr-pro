@@ -226,7 +226,7 @@ class GameRepository(
             require(base64.length <= 220000) { "Body photo too large; please retake." }
             db.collection("users").document(uid).update(
                 mapOf(
-                    "bodyPhotoBase64" to base64,
+                    "bodyPhotoBase64" to hideFaceInBodyPhoto(base64),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
@@ -251,7 +251,7 @@ class GameRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
-            syncLeaderboardEntry(currentProfile.copy(userId = uid, facePhotoBase64 = base64))
+            syncLeaderboardEntry(currentProfile.copy(userId = uid, facePhotoBase64 = ""))
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -350,7 +350,7 @@ class GameRepository(
         val payload = mapOf(
             "userId" to uid,
             "displayName" to sanitizeDisplayName(profile.displayName),
-            "facePhotoBase64" to profile.facePhotoBase64.takeIf { it.isNotBlank() },
+            "facePhotoBase64" to "",
             "rankTier" to RankTier.fromPoints(profile.totalPoints).name,
             "totalPoints" to profile.totalPoints,
             "droneHighScore" to profile.droneHighScore,
@@ -612,8 +612,8 @@ class GameRepository(
                 "userId" to uid,
                 "roomCode" to roomCode,
                 "displayName" to sanitizeDisplayName(profile.displayName),
-                "bodyPhotoBase64" to profile.bodyPhotoBase64.takeIf { it.isNotBlank() },
-                "facePhotoBase64" to profile.facePhotoBase64.takeIf { it.isNotBlank() },
+                "bodyPhotoBase64" to hideFaceInBodyPhoto(profile.bodyPhotoBase64.takeIf { it.isNotBlank() }.orEmpty()),
+                "facePhotoBase64" to "",
                 "weaponId" to profile.selectedWeaponId.ifBlank { "mido_plasma_x1" }.take(40),
                 "hp" to hp.coerceIn(0L, 100L),
                 "maxHp" to 100L,

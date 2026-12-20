@@ -37,6 +37,8 @@ enum class RoomStatus {
 enum class MapPreset(val arabicLabel: String) {
     AR_ARENA("ساحة الواقع المعزز"),
     NIGHT_GRID("الشبكة الليلية"),
+    AURORA_DUNES("كثبان الشفق"),
+    HARBOR_MIST("ضباب الميناء"),
     CYBER_WALL("الجدار السيبراني");
 
     companion object {

@@ -75,6 +75,8 @@ import com.example.ui.theme.GoldRank
 import com.example.ui.theme.TacticalSurface
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.VoidNavy
+import com.example.data.hideFaceInBodyPhoto
+import com.example.data.bodySignature
 
 @Composable
 fun MultiplayerLobbyScreen(
@@ -367,6 +369,8 @@ fun MultiplayerLobbyScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (uid == activeRoom.hostUid) GoldRank else EmeraldHeal
                                     )
+                                Text(text = "HP ${player?.hp ?: 100} • ID ${bodySignature(player?.bodyPhotoBase64.orEmpty()).hashCode().toString().takeLast(4)}", style = MaterialTheme.typography.labelSmall, color = if ((player?.hp ?: 100) > 35) EmeraldHeal else Color(0xFFFF5252), fontWeight = FontWeight.Bold)
+                                LinearProgressIndicator(progress = { ((player?.hp ?: 100).coerceIn(0, 100)) / 100f }, modifier = Modifier.fillMaxWidth(0.8f).height(5.dp), color = if ((player?.hp ?: 100) > 35) EmeraldHeal else Color(0xFFFF5252), trackColor = Color.DarkGray)
                                     val emote = player?.quickEmote.orEmpty()
                                     val isFreshEmote = emote.isNotBlank() &&
                                         (System.currentTimeMillis() - (player?.emoteAtEpochMs ?: 0L)) < 10000L

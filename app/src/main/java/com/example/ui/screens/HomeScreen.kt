@@ -265,6 +265,11 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MissionPill(title = "Aurora Patrol 1500+", reward = 300L, done = profile.droneHighScore >= 1500L, claimed = "aurora_patrol" in claimedMissions, color = ElectricCyan, onClaim = { onClaimMission("aurora_patrol", 300L, "Aurora Patrol") }, modifier = Modifier.weight(1f))
+            MissionPill(title = "Harbor League 10", reward = 350L, done = profile.matchesPlayed >= 10L, claimed = "harbor_league" in claimedMissions, color = GoldRank, onClaim = { onClaimMission("harbor_league", 350L, "Harbor League") }, modifier = Modifier.weight(1f))
+            MissionPill(title = "Dune Duelist 5", reward = 400L, done = profile.pvpKills >= 5L, claimed = "dune_duelist" in claimedMissions, color = EmeraldHeal, onClaim = { onClaimMission("dune_duelist", 400L, "Dune Duelist") }, modifier = Modifier.weight(1f))
+        }
         }
     }
 }

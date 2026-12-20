@@ -1,25 +1,4 @@
-import pathlib, re, sys
-ROOT = pathlib.Path('app/src/main/java/com/example')
-def read(p):
-    f = ROOT / p
-    return f, f.read_text()
-def write(f, s):
-    f.write_text(s)
-def sub(p, pattern, repl, count=0, flags=0):
-    f, s = read(p)
-    s2, n = re.subn(pattern, repl, s, count=count, flags=flags)
-    print(p, pattern[:60], '->', n)
-    if n: write(f, s2)
-    return n
-def rep(p, old, new):
-    f, s = read(p)
-    n = s.count(old)
-    print(p, old[:60], '->', n)
-    if n: write(f, s.replace(old, new))
-    return n
-
-# ---------- New file: face privacy + body signature ----------
-face_privacy = '''package com.example.data
+package com.example.data
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -116,48 +95,3 @@ fun bodySignatureSimilarity(a: String, b: String): Double {
     val maxDiff = av.size * 255.0
     return (1.0 - (diff / maxDiff)).coerceIn(0.0, 1.0)
 }
-'''
-(ROOT / 'data/FacePrivacy.kt').write_text(face_privacy)
-print('wrote FacePrivacy.kt')
-
-# ---------- Repository: never publish face, publish face-hidden body ----------
-rep('data/GameRepository.kt', 'facePhotoBase64 = profile.facePhotoBase64', 'facePhotoBase64 = ""')
-rep('data/GameRepository.kt', 'bodyPhotoBase64 = profile.bodyPhotoBase64', 'bodyPhotoBase64 = hideFaceInBodyPhoto(profile.bodyPhotoBase64)')
-
-# ---------- Gyro aim: adaptive smoothing + jitter deadzone ----------
-sub('game/SpatialOrientationEngine.kt', r'val alpha = [0-9.]+f', 'val deltaMag = kotlin.math.max(kotlin.math.abs(yawDelta), kotlin.math.abs(pitchDelta))\n            val alpha = when { deltaMag < 0.05f -> 0.10f; deltaMag < 0.6f -> 0.26f; deltaMag < 2.5f -> 0.45f; else -> 0.65f }')
-rep('game/SpatialOrientationEngine.kt', 'SensorManager.SENSOR_DELAY_UI', 'SensorManager.SENSOR_DELAY_GAME')
-rep('game/SpatialOrientationEngine.kt', 'SensorManager.SENSOR_DELAY_NORMAL', 'SensorManager.SENSOR_DELAY_GAME')
-
-# ---------- Bullet: projectile head travels muzzle -> exact crosshair ----------
-f, s = read('ui/components/WeaponOverlay.kt')
-if 'exactCrosshair' not in s:
-    # Insert animated bullet after tracer lines: find last drawLine with tracerColor
-    marker = 'drawLine(tracerColor'
-    idx = s.rfind(marker)
-    print('tracer marker idx', idx)
-    if idx >= 0:
-        end = s.find('\n', idx)
-        bullet = '''
-            // Bullet projectile: head travels from the muzzle to the exact
-            // crosshair centre (cx, cy) with no spread or offset.
-            val exactCrosshair = Offset(cx, cy)
-            val bulletHead = Offset(
-                muzzle.x + (exactCrosshair.x - muzzle.x) * tracerProgress,
-                muzzle.y + (exactCrosshair.y - muzzle.y) * tracerProgress
-            )
-            val trailStart = Offset(
-                muzzle.x + (exactCrosshair.x - muzzle.x) * maxOf(0f, tracerProgress - 0.22f),
-                muzzle.y + (exactCrosshair.y - muzzle.y) * maxOf(0f, tracerProgress - 0.22f)
-            )
-            drawLine(tracerColor.copy(alpha = 0.95f), trailStart, bulletHead, strokeWidth = 7f, cap = StrokeCap.Round)
-            drawCircle(Color.White, radius = 7f, center = bulletHead)
-            drawCircle(tracerColor, radius = 11f, center = bulletHead, alpha = 0.55f)
-            if (tracerProgress > 0.92f) {
-                drawCircle(tracerColor, radius = 16f, center = exactCrosshair, style = Stroke(width = 3f))
-            }'''
-        s = s[:end] + bullet + s[end:]
-        write(f, s)
-        print('bullet projectile inserted')
-
-print('patch part 1 done')
