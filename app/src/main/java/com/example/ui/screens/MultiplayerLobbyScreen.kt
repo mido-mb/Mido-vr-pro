@@ -328,8 +328,8 @@ fun MultiplayerLobbyScreen(
                     ) {
                         items(activeRoom.memberUids) { uid ->
                             val player = peerStates[uid]
-                            val faceBmp = remember(player?.facePhotoBase64) {
-                                ImageUtils.decodeBase64ToImageBitmap(player?.facePhotoBase64)
+                            val faceBmp = remember(player?.bodyPhotoBase64) {
+                                ImageUtils.decodeBase64ToImageBitmap(hideFaceInBodyPhoto(player?.bodyPhotoBase64.orEmpty()))
                             }
                             Surface(
                                 color = VoidNavy.copy(alpha = 0.85f),

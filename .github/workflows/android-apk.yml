@@ -152,7 +152,7 @@ jobs:
             "" \
             "Firebase: $FIREBASE_NOTE" \
             "" \
-            "The app code was not changed; only Android packaging (the GitHub Actions workflow) was added." \
+            "Mido VR Pro update: exact crosshair bullet, gyro aim improvement, face-hidden body scan with body/clothes identification, room HP, locked publishing panel, and original weapons/shields/maps/missions." \
             > release-notes.md
           cat release-notes.md
 
