@@ -27,8 +27,8 @@ data class DeviceOrientation(
 class SpatialOrientationEngine(private val context: Context) : SensorEventListener {
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val rotationVectorSensor: Sensor? =
-        sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-            ?: sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+        sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+            ?: sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
     private val accelSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val magSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
 
@@ -42,7 +42,7 @@ class SpatialOrientationEngine(private val context: Context) : SensorEventListen
 
     private var smoothYaw = 0f
     private var smoothPitch = 0f
-    private var initialized = false
+    private var initialized = false; private var lastEventNs = 0L
     private var pendingRecenter = false
     private var fallbackOffsetYaw = 0f
     private var fallbackOffsetPitch = 0f
@@ -57,7 +57,7 @@ class SpatialOrientationEngine(private val context: Context) : SensorEventListen
 
     fun start() {
         if (rotationVectorSensor != null) {
-            sensorManager.registerListener(this, rotationVectorSensor, SensorManager.SENSOR_DELAY_GAME)
+            sensorManager.registerListener(this, rotationVectorSensor, 8000)
         } else {
             accelSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
             magSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
@@ -125,7 +125,7 @@ class SpatialOrientationEngine(private val context: Context) : SensorEventListen
             val yawDelta = shortestAngleDelta(smoothYaw, rawYaw)
             val pitchDelta = rawPitch - smoothPitch
             val deltaMag = kotlin.math.max(kotlin.math.abs(yawDelta), kotlin.math.abs(pitchDelta))
-            val alpha = when { deltaMag < 0.05f -> 0.10f; deltaMag < 0.6f -> 0.26f; deltaMag < 2.5f -> 0.45f; else -> 0.65f }
+            val dtSec = if (lastEventNs == 0L) 0.008f else ((event.timestamp - lastEventNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f); lastEventNs = event.timestamp; val tauSec = when { deltaMag < 0.6f -> 0.055f; deltaMag < 2.5f -> 0.040f; else -> 0.028f }; val alpha = if (deltaMag < 0.035f) 0f else (1f - kotlin.math.exp(-dtSec / tauSec))
             smoothYaw = normalizeAngleDeg(smoothYaw + yawDelta * alpha)
             smoothPitch = (smoothPitch + pitchDelta * alpha).coerceIn(-75f, 75f)
         }
