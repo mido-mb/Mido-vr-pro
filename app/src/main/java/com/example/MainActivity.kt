@@ -80,6 +80,7 @@ import com.example.ui.GameViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 import com.example.data.AppVersionConfig; import com.example.data.ForcedUpdateChecker; import com.example.ui.components.UpdateScreen
 import com.example.ui.screens.ArmoryScreen
 import com.example.ui.screens.AuthScreen
@@ -123,7 +124,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MidoVrTheme {
-                MidoVrRoot()
+                MidoStudioSplashGate { MidoVrRoot() }
             }
         }
     }
@@ -461,6 +462,30 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
                 onDismiss = { viewModel.dismissOptionalUpdate() }
             )
         }
+    }
+}
+
+@Composable
+private fun MidoStudioSplashGate(content: @Composable () -> Unit) {
+    var showStudioLogo by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(1400L)
+        showStudioLogo = false
+    }
+    if (showStudioLogo) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.mido_studio_logo),
+                contentDescription = "MIDO STUDIO",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(320.dp).padding(24.dp)
+            )
+        }
+    } else {
+        content()
     }
 }
 
