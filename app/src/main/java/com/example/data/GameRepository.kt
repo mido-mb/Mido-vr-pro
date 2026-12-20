@@ -373,7 +373,7 @@ class GameRepository(
                 "displayName" to profile.displayName.ifBlank { "Player" }.take(30),
                 "bodyIdSignature" to profile.bodyIdSignature.take(32),
                 "points" to profile.totalPoints,
-                "rankTier" to profile.rankTier,
+                "rankTier" to RankTier.fromPoints(profile.totalPoints).name,
                 "totalKills" to profile.pvpKills,
                 "totalDeaths" to profile.pvpDeaths,
                 "totalWins" to profile.pvpWins,
