@@ -125,7 +125,7 @@ class SpatialOrientationEngine(private val context: Context) : SensorEventListen
             val yawDelta = shortestAngleDelta(smoothYaw, rawYaw)
             val pitchDelta = rawPitch - smoothPitch
             val deltaMag = kotlin.math.max(kotlin.math.abs(yawDelta), kotlin.math.abs(pitchDelta))
-            val dtSec = if (lastEventNs == 0L) 0.008f else ((event.timestamp - lastEventNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f); lastEventNs = event.timestamp; val tauSec = when { deltaMag < 0.6f -> 0.055f; deltaMag < 2.5f -> 0.040f; else -> 0.028f }; val alpha = if (deltaMag < 0.035f) 0f else (1f - kotlin.math.exp(-dtSec / tauSec))
+            val dtSec = if (lastEventNs == 0L) 0.008f else ((event.timestamp - lastEventNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f); lastEventNs = event.timestamp; val tauSec = when { deltaMag < 0.6f -> 0.042f; deltaMag < 2.5f -> 0.030f; else -> 0.020f }; val alpha = if (deltaMag < 0.012f) 0f else (1f - kotlin.math.exp(-dtSec / tauSec))
             smoothYaw = normalizeAngleDeg(smoothYaw + yawDelta * alpha)
             smoothPitch = (smoothPitch + pitchDelta * alpha).coerceIn(-75f, 75f)
         }
