@@ -402,7 +402,14 @@ fun PvpArenaScreen(
         val dYaw = SpatialOrientationEngine.shortestAngleDelta(orientation.yawDeg, anchorYaw)
         val dPitch = (peer.pitchDeg.toFloat() * 0.25f) - orientation.pitchDeg
         if (abs(dYaw) <= 9.5f && abs(dPitch) <= 22f) {
-            val isHeadshot = dPitch <= -6.5f || (abs(dYaw) <= 5.5f && abs(dPitch - 7f) <= 6f)
+            val headBounds = peer.bodyBounds.split(",").mapNotNull { it.toFloatOrNull() }.takeIf { it.size >= 8 }
+        val isHeadshot = if (headBounds != null) {
+            val headCx = (headBounds[4] + headBounds[6]) / 2f
+            val headCy = (headBounds[5] + headBounds[7]) / 2f
+            val headHalfW = (headBounds[6] - headBounds[4]) / 2f
+            val headHalfH = (headBounds[7] - headBounds[5]) / 2f
+            abs(dYaw - (headCx - 0.5f) * 18f) <= headHalfW * 18f + 2f && abs(dPitch + (0.5f - headCy) * 28f) <= headHalfH * 28f + 1.5f
+        } else dPitch <= -6.5f || (dPitch <= -4.5f && abs(dYaw) <= 3.2f)
             lockedTarget = Triple(peer, isHeadshot, dYaw)
             break
         }
