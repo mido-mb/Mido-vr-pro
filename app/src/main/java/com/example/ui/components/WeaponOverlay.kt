@@ -69,17 +69,9 @@ fun FirstPersonWeaponAndReticle(
         val weaponOriginX = size.width * 0.67f - adsShiftX + (smoothRecoil * 16f)
         val weaponOriginY = size.height * 0.96f + adsShiftY + (smoothRecoil * 22f)
 
-        // Tactical Laser Sight beam from muzzle directly to center reticle
+        // Laser aim dot only, no beam line: firing shows one line only (the tracer).
         val laserColor = loadout.laser.beamColor
         if (laserColor != null && !isReloading && !isHealingLocked && tracerAlpha <= 0.04f) {
-            val laserStart = Offset(weaponOriginX - 210f, weaponOriginY - 195f)
-            drawLine(
-                color = laserColor.copy(alpha = 0.42f),
-                start = laserStart,
-                end = Offset(cx, cy),
-                strokeWidth = 3f,
-                cap = StrokeCap.Round
-            )
             drawCircle(
                 color = laserColor,
                 radius = 5f,
@@ -87,7 +79,7 @@ fun FirstPersonWeaponAndReticle(
             )
         }
 
-        // Dynamic Bullet Tracer streak
+        // The single firing line: dynamic bullet tracer streak.
         if (tracerAlpha > 0.04f) {
             val start = Offset(weaponOriginX - 235f, weaponOriginY - 215f)
             drawLine(
@@ -102,7 +94,7 @@ fun FirstPersonWeaponAndReticle(
 
         if (tracerAlpha > 0.01f) {
             // Bullet head travels muzzle -> exact crosshair centre, no spread.
-            val bulletStart = Offset(cx + 235f, cy + 215f)
+            val bulletStart = Offset(weaponOriginX - 235f, weaponOriginY - 215f) // same start as the tracer: one firing line only
             val exactCrosshair = Offset(cx, cy)
             val bulletProgress = ((1f - tracerAlpha) * 2.2f).coerceIn(0f, 1f)
             val bulletHead = Offset(
@@ -253,15 +245,7 @@ private fun DrawScope.drawMuzzleFlash(
         radius = flashRadius,
         center = barrelTip
     )
-    if (isPlasma) {
-        drawLine(
-            color = ElectricCyan.copy(alpha = alpha * 0.85f),
-            start = barrelTip,
-            end = Offset(barrelTip.x - 190f, barrelTip.y - 165f),
-            strokeWidth = 10f,
-            cap = StrokeCap.Round
-        )
-    }
+    
 }
 
 private fun DrawScope.drawWeaponModel(
