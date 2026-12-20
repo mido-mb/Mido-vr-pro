@@ -115,7 +115,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
-import kotlin.math.sin
+import kotlin.math.sin; import kotlin.math.tan
 import kotlin.random.Random
 
 private data class WallDrone(
@@ -178,7 +178,7 @@ fun DroneArenaScreen(
 
     // Gameplay state
     var wallScanned by remember { mutableStateOf(false) }
-    var wallAnchorYaw by remember { mutableFloatStateOf(0f) }
+    var wallAnchorYaw by remember { mutableFloatStateOf(0f) }; var cameraHorizontalFovDeg by remember { mutableFloatStateOf(76f) }
     var wallAnchorPitch by remember { mutableFloatStateOf(0f) }
     var wave by remember { mutableIntStateOf(1) }
     var score by remember { mutableLongStateOf(0L) }
@@ -413,7 +413,7 @@ fun DroneArenaScreen(
     }
 
     // Determine currently locked drone relative to center reticle
-    val fovHalf = if (isAds) 38f / currentWeapon.adsZoom else 38f
+    val fovHalf = (cameraHorizontalFovDeg / 2f).coerceIn(24f, 55f)
     var lockedDroneIndex = -1
     var lockedIsCrit = false
     if (wallScanned) {
@@ -572,7 +572,7 @@ fun DroneArenaScreen(
     ) {
         // 1. Live Camera Feed (real AR wall view)
         if (hasCamera) {
-            LiveCameraBackground(modifier = Modifier.fillMaxSize())
+            LiveCameraBackground(modifier = Modifier.fillMaxSize(), onHorizontalFovDeg = { cameraHorizontalFovDeg = it })
         } else {
             CameraPermissionGateBanner(onRequestPermission = requestCamera)
         }
@@ -632,9 +632,9 @@ fun DroneArenaScreen(
                 val density = LocalDensity.current
 
                 val wallDX = SpatialOrientationEngine.shortestAngleDelta(orientation.yawDeg, wallAnchorYaw)
-                val wallDY = wallAnchorPitch - orientation.pitchDeg
-                val wallCenterX = widthPx / 2f + (wallDX / fovHalf) * (widthPx / 2f)
-                val wallCenterY = heightPx / 2f - (wallDY / (fovHalf * 0.65f)) * (heightPx / 2f)
+                val wallDY = wallAnchorPitch - orientation.pitchDeg; val focalPx = (widthPx / 2f) / tan(fovHalf * 0.017453292f)
+                val wallCenterX = widthPx / 2f + focalPx * tan(wallDX.coerceIn(-80f, 80f) * 0.017453292f)
+                val wallCenterY = heightPx / 2f - focalPx * tan(wallDY.coerceIn(-80f, 80f) * 0.017453292f)
 
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawRect(
@@ -663,8 +663,8 @@ fun DroneArenaScreen(
                     val dPitch = worldPitch - orientation.pitchDeg
 
                     if (abs(dYaw) <= fovHalf * 1.25f && abs(dPitch) <= fovHalf * 0.9f) {
-                        val px = widthPx / 2f + (dYaw / fovHalf) * (widthPx / 2f)
-                        val py = heightPx / 2f - (dPitch / (fovHalf * 0.65f)) * (heightPx / 2f)
+                        val px = widthPx / 2f + focalPx * tan(dYaw.coerceIn(-80f, 80f) * 0.017453292f)
+                        val py = heightPx / 2f - focalPx * tan(dPitch.coerceIn(-80f, 80f) * 0.017453292f)
                         val sizeDp = (92f * drone.scale * (if (isAds) 1.25f else 1f)).dp
                         val sizePx = with(density) { sizeDp.toPx() }
 
@@ -1104,14 +1104,14 @@ fun DroneArenaScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (gameMode != DroneGameMode.SNIPER_ONLY) {
+                    run {
                         Surface(
                             color = TacticalSurface.copy(alpha = 0.88f),
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.4f))
                         ) {
-                            IconButton(onClick = { showWeaponDrawer = !showWeaponDrawer }) {
-                                Icon(Icons.Default.SwapHoriz, contentDescription = "Swap weapon", tint = ElectricCyan)
+                            Row(modifier = Modifier.clickable { showWeaponDrawer = !showWeaponDrawer }.padding(horizontal = 14.dp, vertical = 12.dp).testTag("drone_weapon_button"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Default.SwapHoriz, contentDescription = "Change weapon", tint = ElectricCyan); Text("WEAPON", style = MaterialTheme.typography.labelLarge, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
