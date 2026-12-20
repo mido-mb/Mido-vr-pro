@@ -106,7 +106,7 @@ fun LeaderboardScreen(
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.EmojiEvents, null, tint = TextSecondary, modifier = Modifier.size(48.dp))
-                            Text("كن أول متصدر في mido vr!", style = MaterialTheme.typography.titleLarge, color = TextSecondary)
+                            Text("كن أول متصدر في MIDO VR!", style = MaterialTheme.typography.titleLarge, color = TextSecondary)
                         }
                     }
                 } else {
