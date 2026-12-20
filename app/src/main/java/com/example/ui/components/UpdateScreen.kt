@@ -286,8 +286,8 @@ fun UpdateScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = stringResource(
-                    if (isMandatory) R.string.update_title_mandatory
-                    else R.string.update_title_optional
+                    if (isMandatory) R.string.update_required_title
+                    else R.string.update_optional_title
                 ),
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White,
