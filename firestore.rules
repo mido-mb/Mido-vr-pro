@@ -40,6 +40,8 @@ service cloud.firestore {
         data.selectedWeaponId is string && data.selectedWeaponId.size() >= 1 && data.selectedWeaponId.size() <= 40 &&
         (!('bodyPhotoBase64' in data) || (data.bodyPhotoBase64 is string && data.bodyPhotoBase64.size() <= 220000)) &&
         (!('facePhotoBase64' in data) || (data.facePhotoBase64 is string && data.facePhotoBase64.size() <= 120000)) &&
+        (!('bodyIdSignature' in data) || (data.bodyIdSignature is string && data.bodyIdSignature.size() <= 32)) &&
+        (!('bodyBounds' in data) || (data.bodyBounds is string && data.bodyBounds.size() <= 120)) &&
         data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 100000000 &&
         data.droneHighScore is int && data.droneHighScore >= 0 && data.droneHighScore <= 10000000 &&
         data.pvpKills is int && data.pvpKills >= 0 && data.pvpKills <= 1000000 &&
@@ -58,10 +60,26 @@ service cloud.firestore {
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    function isValidPublicProfile(data) {
+      return data.keys().hasOnly(['userId', 'displayName', 'bodyIdSignature', 'points', 'rankTier', 'totalKills', 'totalDeaths', 'totalWins', 'selectedWeaponId', 'updatedAt']) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 30 &&
+        (!('bodyIdSignature' in data) || (data.bodyIdSignature is string && data.bodyIdSignature.size() <= 32)) &&
+        data.points is int && data.points >= 0 && data.points <= 10000000 &&
+        data.rankTier is string && data.rankTier.size() <= 20 &&
+        data.totalKills is int && data.totalKills >= 0 &&
+        data.totalDeaths is int && data.totalDeaths >= 0 &&
+        data.totalWins is int && data.totalWins >= 0 &&
+        data.selectedWeaponId is string && data.selectedWeaponId.size() <= 40 &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidLeaderboardEntry(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
         data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 30 &&
-        (!('facePhotoBase64' in data) || (data.facePhotoBase64 is string && data.facePhotoBase64.size() <= 120000)) &&
+        (!('facePhotoBase64' in data) || (data.facePhotoBase64 is string && data.facePhotoBase64.size() == 0)) &&
+        (!('bodyIdSignature' in data) || (data.bodyIdSignature is string && data.bodyIdSignature.size() <= 32)) &&
+        (!('bodyBounds' in data) || (data.bodyBounds is string && data.bodyBounds.size() <= 120)) &&
         data.rankTier in ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'LEGEND'] &&
         data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 100000000 &&
         data.droneHighScore is int && data.droneHighScore >= 0 && data.droneHighScore <= 10000000 &&
@@ -94,7 +112,9 @@ service cloud.firestore {
         data.roomCode is string && data.roomCode == roomId &&
         data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 30 &&
         (!('bodyPhotoBase64' in data) || (data.bodyPhotoBase64 is string && data.bodyPhotoBase64.size() <= 220000)) &&
-        (!('facePhotoBase64' in data) || (data.facePhotoBase64 is string && data.facePhotoBase64.size() <= 120000)) &&
+        (!('facePhotoBase64' in data) || (data.facePhotoBase64 is string && data.facePhotoBase64.size() == 0)) &&
+        (!('bodyIdSignature' in data) || (data.bodyIdSignature is string && data.bodyIdSignature.size() <= 32)) &&
+        (!('bodyBounds' in data) || (data.bodyBounds is string && data.bodyBounds.size() <= 120)) &&
         data.weaponId is string && data.weaponId.size() >= 1 && data.weaponId.size() <= 40 &&
         (!('shieldActive' in data) || data.shieldActive is bool) &&
         (!('quickEmote' in data) || (data.quickEmote is string && data.quickEmote.size() <= 24)) &&
@@ -143,7 +163,7 @@ service cloud.firestore {
         request.auth.uid == userId &&
         incoming().userId == request.auth.uid &&
         incoming().keys().hasAll(['userId', 'displayName', 'selectedWeaponId', 'totalPoints', 'droneHighScore', 'pvpKills', 'pvpDeaths', 'pvpWins', 'matchesPlayed', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['userId', 'displayName', 'selectedWeaponId', 'bodyPhotoBase64', 'facePhotoBase64', 'totalPoints', 'droneHighScore', 'pvpKills', 'pvpDeaths', 'pvpWins', 'matchesPlayed', 'invertGyro', 'sensitivity', 'soundEnabled', 'hapticsEnabled', 'weaponSkin', 'weaponOptic', 'weaponBarrel', 'weaponLaser', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'selectedWeaponId', 'bodyPhotoBase64', 'facePhotoBase64', 'bodyIdSignature', 'bodyBounds', 'totalPoints', 'droneHighScore', 'pvpKills', 'pvpDeaths', 'pvpWins', 'matchesPlayed', 'invertGyro', 'sensitivity', 'soundEnabled', 'hapticsEnabled', 'weaponSkin', 'weaponOptic', 'weaponBarrel', 'weaponLaser', 'createdAt', 'updatedAt']) &&
         isValidUserProfile(incoming());
 
       allow update: if isSignedIn() &&
@@ -152,12 +172,21 @@ service cloud.firestore {
         request.auth.uid == userId &&
         incoming().userId == existing().userId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'selectedWeaponId', 'bodyPhotoBase64', 'facePhotoBase64', 'totalPoints', 'droneHighScore', 'pvpKills', 'pvpDeaths', 'pvpWins', 'matchesPlayed', 'invertGyro', 'sensitivity', 'soundEnabled', 'hapticsEnabled', 'weaponSkin', 'weaponOptic', 'weaponBarrel', 'weaponLaser', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'selectedWeaponId', 'bodyPhotoBase64', 'facePhotoBase64', 'bodyIdSignature', 'bodyBounds', 'totalPoints', 'droneHighScore', 'pvpKills', 'pvpDeaths', 'pvpWins', 'matchesPlayed', 'invertGyro', 'sensitivity', 'soundEnabled', 'hapticsEnabled', 'weaponSkin', 'weaponOptic', 'weaponBarrel', 'weaponLaser', 'updatedAt']);
 
       allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
     }
 
     // 2. Public Competitive Leaderboard (No PII; explicit publicEntry query filter)
+    // Public profile is separate from the private users document and
+    // never contains self photos.
+    match /publicProfiles/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == userId && incoming().userId == userId && isValidPublicProfile(incoming());
+      allow update: if isSignedIn() && request.auth.uid == userId && incoming().userId == userId && isValidPublicProfile(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'displayName', 'bodyIdSignature', 'points', 'rankTier', 'totalKills', 'totalDeaths', 'totalWins', 'selectedWeaponId', 'updatedAt']);
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
     match /leaderboard/{userId} {
       allow get: if isSignedIn() && isValidId(userId);
       allow list: if isSignedIn() && resource.data.publicEntry == true;
@@ -234,7 +263,7 @@ service cloud.firestore {
           request.auth.uid == playerId &&
           isValidRoomMember(roomId) &&
           incoming().keys().hasAll(['userId', 'roomCode', 'displayName', 'weaponId', 'hp', 'maxHp', 'alive', 'healingActive', 'healEndsAtEpochMs', 'yawDeg', 'pitchDeg', 'kills', 'deaths', 'score', 'updatedAt']) &&
-          incoming().keys().hasOnly(['userId', 'roomCode', 'displayName', 'bodyPhotoBase64', 'facePhotoBase64', 'weaponId', 'hp', 'maxHp', 'alive', 'healingActive', 'healEndsAtEpochMs', 'yawDeg', 'pitchDeg', 'kills', 'deaths', 'score', 'shieldActive', 'quickEmote', 'emoteAtEpochMs', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'roomCode', 'displayName', 'bodyPhotoBase64', 'facePhotoBase64', 'bodyIdSignature', 'bodyBounds', 'weaponId', 'hp', 'maxHp', 'alive', 'healingActive', 'healEndsAtEpochMs', 'yawDeg', 'pitchDeg', 'kills', 'deaths', 'score', 'shieldActive', 'quickEmote', 'emoteAtEpochMs', 'updatedAt']) &&
           isValidRoomPlayerState(incoming(), roomId, playerId);
 
         allow update: if isSignedIn() &&
@@ -245,7 +274,7 @@ service cloud.firestore {
           isValidRoomMember(roomId) &&
           incoming().userId == existing().userId &&
           incoming().roomCode == existing().roomCode &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bodyPhotoBase64', 'facePhotoBase64', 'weaponId', 'hp', 'maxHp', 'alive', 'healingActive', 'healEndsAtEpochMs', 'yawDeg', 'pitchDeg', 'kills', 'deaths', 'score', 'shieldActive', 'quickEmote', 'emoteAtEpochMs', 'updatedAt']);
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bodyPhotoBase64', 'facePhotoBase64', 'bodyIdSignature', 'bodyBounds', 'weaponId', 'hp', 'maxHp', 'alive', 'healingActive', 'healEndsAtEpochMs', 'yawDeg', 'pitchDeg', 'kills', 'deaths', 'score', 'shieldActive', 'quickEmote', 'emoteAtEpochMs', 'updatedAt']);
 
         allow delete: if isSignedIn() && isValidId(roomId) && isValidId(playerId) && request.auth.uid == playerId;
       }
