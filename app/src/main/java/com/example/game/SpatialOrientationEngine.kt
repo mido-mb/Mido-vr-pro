@@ -27,8 +27,8 @@ data class DeviceOrientation(
 class SpatialOrientationEngine(private val context: Context) : SensorEventListener {
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val rotationVectorSensor: Sensor? =
-        sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
-            ?: sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+            ?: sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
     private val accelSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val magSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
 
@@ -120,7 +120,7 @@ class SpatialOrientationEngine(private val context: Context) : SensorEventListen
             smoothYaw = rawYaw
             smoothPitch = rawPitch
             initialized = true
-            if (pendingRecenter) { fallbackOffsetYaw = normalizeAngle(-smoothYaw); fallbackOffsetPitch = -smoothPitch; pendingRecenter = false }
+            if (pendingRecenter) { fallbackOffsetYaw = normalizeAngleDeg(-smoothYaw); fallbackOffsetPitch = -smoothPitch; pendingRecenter = false }
         } else {
             val yawDelta = shortestAngleDelta(smoothYaw, rawYaw)
             val pitchDelta = rawPitch - smoothPitch
