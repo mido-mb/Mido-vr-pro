@@ -9,6 +9,13 @@ name: Build and publish Android APK
 #   ANDROID_KEY_PASSWORD      key password for alias "upload"
 # Without them, a CI-generated key is used so the APK still installs,
 # but a later APK signed with a different key cannot update it in place.
+#
+# The app references R.string.default_web_client_id, which the Google
+# services plugin generates from app/google-services.json. That file is
+# not in this repository, so add GOOGLE_SERVICES_JSON_BASE64 (base64 of
+# the real google-services.json) as a repository secret for working
+# Firebase / Google sign-in. Without it, a placeholder is generated in
+# CI only so the APK builds and installs.
 
 on:
   workflow_dispatch:
@@ -49,6 +56,26 @@ jobs:
           echo "Using sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Prepare google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -f app/google-services.json ]; then
+            echo "Using app/google-services.json from the repository."
+            echo "FIREBASE_MODE=repository" >> "$GITHUB_ENV"
+          elif [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+            echo "Using google-services.json from repository secret."
+            echo "FIREBASE_MODE=secret" >> "$GITHUB_ENV"
+          else
+            printf '%s' '{"project_info":{"project_number":"123456789000","project_id":"mido-vr-pro-placeholder","storage_bucket":"mido-vr-pro-placeholder.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789000:android:0000000000000000000000","android_client_info":{"package_name":"com.aistudio.midovr.kqxmtz"}},"oauth_client":[{"client_id":"123456789000-placeholder.apps.googleusercontent.com","client_type":3}],"api_key":[{"current_key":"AIzaSyPlaceholderPlaceholderPlaceholder12"}],"services":{"appinvite_service":{"other_platform_oauth_client":[{"client_id":"123456789000-placeholder.apps.googleusercontent.com","client_type":3}]}}}],"configuration_version":"1"}' > app/google-services.json
+            echo "WARNING: no google-services.json in repo or secret; generated a CI placeholder so the APK builds. Firebase / Google sign-in will not work until the real file is provided."
+            echo "FIREBASE_MODE=placeholder" >> "$GITHUB_ENV"
+          fi
+          python3 -m json.tool app/google-services.json >/dev/null
+          echo "google-services.json is valid JSON."
 
       - name: Build signed release APK
         env:
@@ -106,6 +133,11 @@ jobs:
           else
             SIGNING_NOTE="Signed with a CI-generated key because no ANDROID_KEYSTORE_BASE64 secret is configured. This APK installs, but a later APK signed with a different key cannot update it in place (uninstall first). For stable updates, add ANDROID_KEYSTORE_BASE64 (base64 of a keystore with alias upload), ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_PASSWORD as repository secrets, then re-run this workflow."
           fi
+          if [ "${FIREBASE_MODE:-}" = "placeholder" ]; then
+            FIREBASE_NOTE="Built with a placeholder google-services.json because the real file is not in this repository and no GOOGLE_SERVICES_JSON_BASE64 secret is configured. The APK installs, but Firebase / Google sign-in features will not work until the real google-services.json is added as that secret (or committed to app/) and this workflow is re-run."
+          else
+            FIREBASE_NOTE="Built with the configured google-services.json."
+          fi
           printf '%s\n' \
             "Installable Android APK for Mido VR Pro $TAG, built from commit $GITHUB_SHA." \
             "" \
@@ -117,6 +149,8 @@ jobs:
             "Install: download the APK on your Android device and open it. Allow installation from your browser or file manager if Android asks." \
             "" \
             "Signing: $SIGNING_NOTE" \
+            "" \
+            "Firebase: $FIREBASE_NOTE" \
             "" \
             "The app code was not changed; only Android packaging (the GitHub Actions workflow) was added." \
             > release-notes.md
