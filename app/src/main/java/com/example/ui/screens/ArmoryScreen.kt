@@ -45,10 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.game.BarrelAttachment
+import com.example.game.WeaponBarrel
 import com.example.game.GunsmithLoadout
-import com.example.game.LaserAttachment
-import com.example.game.OpticAttachment
+import com.example.game.WeaponLaser
+import com.example.game.WeaponOptic
 import com.example.game.WeaponArsenal
 import com.example.game.WeaponSkin
 import com.example.game.WeaponSpec
@@ -332,50 +332,50 @@ private fun GunsmithPanel(
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             AttachmentSection("المظهر") {
-                items(WeaponSkin.values().toList(), key = { it.id }) { skin ->
-                    val unlocked = playerTotalPoints >= skin.requiredPoints.toLong()
+                items(WeaponSkin.values().toList(), key = { it.name }) { skin ->
+                    val unlocked = playerTotalPoints >= skin.requiredPoints
                     FilterChip(
                         selected = loadout.skin == skin,
                         enabled = unlocked,
                         onClick = { onLoadoutChange(loadout.copy(skin = skin)) },
                         label = { Text(if (unlocked) skin.arabicLabel else skin.arabicLabel + " 🔒" + skin.requiredPoints) },
-                        modifier = Modifier.testTag("skin_" + skin.id)
+                        modifier = Modifier.testTag("skin_" + skin.name)
                     )
                 }
             }
         }
         item {
             AttachmentSection("المنظار") {
-                items(OpticAttachment.values().toList(), key = { it.id }) { optic ->
+                items(WeaponOptic.values().toList(), key = { it.name }) { optic ->
                     FilterChip(
                         selected = loadout.optic == optic,
                         onClick = { onLoadoutChange(loadout.copy(optic = optic)) },
                         label = { Text(optic.arabicLabel) },
-                        modifier = Modifier.testTag("optic_" + optic.id)
+                        modifier = Modifier.testTag("optic_" + optic.name)
                     )
                 }
             }
         }
         item {
             AttachmentSection("السبطانة") {
-                items(BarrelAttachment.values().toList(), key = { it.id }) { barrel ->
+                items(WeaponBarrel.values().toList(), key = { it.name }) { barrel ->
                     FilterChip(
                         selected = loadout.barrel == barrel,
                         onClick = { onLoadoutChange(loadout.copy(barrel = barrel)) },
                         label = { Text(barrel.arabicLabel) },
-                        modifier = Modifier.testTag("barrel_" + barrel.id)
+                        modifier = Modifier.testTag("barrel_" + barrel.name)
                     )
                 }
             }
         }
         item {
             AttachmentSection("الليزر") {
-                items(LaserAttachment.values().toList(), key = { it.id }) { laser ->
+                items(WeaponLaser.values().toList(), key = { it.name }) { laser ->
                     FilterChip(
                         selected = loadout.laser == laser,
                         onClick = { onLoadoutChange(loadout.copy(laser = laser)) },
                         label = { Text(laser.arabicLabel) },
-                        modifier = Modifier.testTag("laser_" + laser.id)
+                        modifier = Modifier.testTag("laser_" + laser.name)
                     )
                 }
             }
