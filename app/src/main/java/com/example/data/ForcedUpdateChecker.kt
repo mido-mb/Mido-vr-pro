@@ -39,7 +39,7 @@ object ForcedUpdateChecker {
                 }
             }
             val forcedCode = BuildConfig.VERSION_CODE.toLong() + 1L
-            AppVersionConfig(latestVersionCode = forcedCode, minRequiredVersionCode = forcedCode, latestVersionName = latestVersionName, changelog = json.optString("body").take(500), updateUrl = apkUrl.ifBlank { releaseUrl }, mandatory = true)
+            AppVersionConfig(latestVersionCode = forcedCode, minRequiredVersionCode = forcedCode, latestVersionName = latestVersionName, changelog = json.optString("body").take(4000), updateUrl = apkUrl.ifBlank { releaseUrl }, mandatory = true)
         } catch (e: Exception) {
             Log.w(TAG, "GitHub update check failed", e)
             null
