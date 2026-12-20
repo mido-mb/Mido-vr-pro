@@ -80,7 +80,7 @@ import com.example.ui.GameViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.example.ui.components.ForcedUpdateDialog
+import com.example.data.AppVersionConfig; import com.example.data.ForcedUpdateChecker; import com.example.ui.components.UpdateScreen
 import com.example.ui.screens.ArmoryScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DroneArenaScreen
@@ -141,8 +141,8 @@ private fun MidoVrRoot() {
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    val user = currentUser
-    if (user == null) {
+    var entryUpdateConfig by remember { mutableStateOf<AppVersionConfig?>(null) }; var entryUpdateDismissed by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { entryUpdateConfig = runCatching { ForcedUpdateChecker.fetchForcedUpdateConfig() }.getOrNull() }; val user = currentUser; val entryCfg = entryUpdateConfig
+    if (entryCfg != null && !entryUpdateDismissed) { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { UpdateScreen(config = entryCfg, isMandatory = entryCfg.mandatory, onDismiss = { entryUpdateDismissed = true }) } } else if (user == null) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
         }
@@ -455,7 +455,7 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
         // Mandatory or Optional In-App Update Blocker
         val cfg = updateConfig
         if (cfg != null && (isMandatoryUpdate || showOptionalUpdate)) {
-            ForcedUpdateDialog(
+            UpdateScreen(
                 config = cfg,
                 isMandatory = isMandatoryUpdate,
                 onDismiss = { viewModel.dismissOptionalUpdate() }
