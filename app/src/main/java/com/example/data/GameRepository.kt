@@ -22,15 +22,11 @@ import java.security.SecureRandom
 
 class GameRepository(
     private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val auth: FirebaseAuth = Firebase.auth, private val appContext: Context? = null
 ) {
-    constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
-    )
+    constructor(context: Context) : this(db = FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id)), appContext = context.applicationContext)
 
-    private fun requireUserId(): String {
+    private val weaponPrefs get() = appContext?.getSharedPreferences("mido_weapon_choice", Context.MODE_PRIVATE); fun savedWeaponId(): String? = weaponPrefs?.getString("selectedWeaponId", null)?.takeIf { it.isNotBlank() }; private fun persistWeaponIdLocally(weaponId: String) { weaponPrefs?.edit()?.putString("selectedWeaponId", weaponId)?.apply() }; private fun requireUserId(): String {
         return auth.currentUser?.uid
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
     }
@@ -43,9 +39,7 @@ class GameRepository(
         db.collection("users").document(userId)
             .snapshots()
             .map { snapshot ->
-                if (snapshot.exists()) {
-                    snapshot.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                } else null
+                if (snapshot.exists()) { val profile = snapshot.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE); val savedWeapon = savedWeaponId(); if (profile != null && savedWeapon != null) profile.copy(selectedWeaponId = savedWeapon) else profile } else null
             }
             .catch { error ->
                 val fsError = error.findFirestoreException()
@@ -147,7 +141,7 @@ class GameRepository(
         }
     }
 
-    suspend fun updateSelectedWeapon(weaponId: String, currentProfile: UserProfile): Result<Unit> {
+    suspend fun updateSelectedWeapon(weaponId: String, currentProfile: UserProfile): Result<Unit> { persistWeaponIdLocally(weaponId.take(30));
         var path = "users/unknown"
         return try {
             val uid = requireUserId()
@@ -758,7 +752,7 @@ class GameRepository(
     // Forced In-App Update Configuration
     // -------------------------------------------------------------------------
 
-    suspend fun fetchAppVersionConfig(): Result<AppVersionConfig?> {
+    suspend fun fetchAppVersionConfig(): Result<AppVersionConfig?> { ForcedUpdateChecker.fetchForcedUpdateConfig()?.let { return Result.success(it) };
         val path = "app_config/version"
         return try {
             requireUserId()
