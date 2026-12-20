@@ -55,6 +55,8 @@ data class UserProfile(
     val displayName: String = "لاعب جديد",
     val selectedWeaponId: String = "m4_viper",
     val bodyPhotoBase64: String = "",
+    val bodyIdSignature: String = "",
+    val bodyBounds: String = "",
     val facePhotoBase64: String = "",
     val totalPoints: Long = 0L,
     val droneHighScore: Long = 0L,
@@ -76,11 +78,26 @@ data class UserProfile(
 
 @Keep
 @IgnoreExtraProperties
+/** Public profile: shared identity and stats only. Never contains self photos. */
+@Keep
+@IgnoreExtraProperties
+data class PublicProfile(
+    @DocumentId val userId: String = "",
+    val displayName: String = "",
+    val bodyIdSignature: String = "",
+    val points: Long = 0L,
+    val rankTier: String = RankTier.BRONZE.name,
+    val totalKills: Long = 0L,
+    val totalDeaths: Long = 0L,
+    val totalWins: Long = 0L,
+    val selectedWeaponId: String = "pistol",
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
 data class LeaderboardEntry(
     @DocumentId val id: String = "",
     val userId: String = "",
     val displayName: String = "",
-    val facePhotoBase64: String = "",
     val rankTier: String = RankTier.BRONZE.name,
     val totalPoints: Long = 0L,
     val droneHighScore: Long = 0L,
@@ -117,7 +134,8 @@ data class RoomPlayerState(
     val roomCode: String = "",
     val displayName: String = "",
     val bodyPhotoBase64: String = "",
-    val facePhotoBase64: String = "",
+    val bodyIdSignature: String = "",
+    val bodyBounds: String = "",
     val weaponId: String = "m4_viper",
     val hp: Long = 100L,
     val maxHp: Long = 100L,
