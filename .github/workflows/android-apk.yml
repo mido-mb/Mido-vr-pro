@@ -119,7 +119,7 @@ jobs:
           else
             TAG="v$VERSION"
           fi
-          APK_NAME="Mido-vr-pro-$TAG.apk"
+          APK_NAME="MIDO-VR-$TAG.apk"
           mkdir -p dist
           cp "app/build/outputs/apk/release/app-release.apk" "dist/$APK_NAME"
           (cd dist && sha256sum "$APK_NAME" > "$APK_NAME.sha256")
@@ -139,7 +139,7 @@ jobs:
             FIREBASE_NOTE="Built with the configured google-services.json."
           fi
           printf '%s\n' \
-            "Installable Android APK for Mido VR Pro $TAG, built from commit $GITHUB_SHA." \
+            "Installable Android APK for MIDO VR $TAG, built from commit $GITHUB_SHA." \
             "" \
             "- File: $APK_NAME" \
             "- Version: $VERSION (from app/build.gradle.kts)" \
@@ -170,10 +170,10 @@ jobs:
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
-            gh release edit "$TAG" --title "Mido VR Pro $TAG" --notes-file release-notes.md
+            gh release edit "$TAG" --title "MIDO VR $TAG" --notes-file release-notes.md
           elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            gh release create "$TAG" dist/* --title "Mido VR Pro $TAG" --notes-file release-notes.md
+            gh release create "$TAG" dist/* --title "MIDO VR $TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" dist/* --title "Mido VR Pro $TAG" --notes-file release-notes.md --target "$GITHUB_SHA"
+            gh release create "$TAG" dist/* --title "MIDO VR $TAG" --notes-file release-notes.md --target "$GITHUB_SHA"
           fi
           gh release view "$TAG"
