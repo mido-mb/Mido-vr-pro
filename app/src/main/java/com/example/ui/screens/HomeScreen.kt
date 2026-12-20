@@ -92,7 +92,7 @@ fun HomeScreen(
     val faceBitmap = remember(profile.facePhotoBase64) {
         ImageUtils.decodeBase64ToImageBitmap(profile.facePhotoBase64)
     }
-    var selectedDroneMode by remember { mutableStateOf(DroneGameMode.WAVES) }
+    var selectedDroneMode by remember { mutableStateOf(DroneGameMode.WAVES) }; val todayKey = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) }; val daySeed = remember { java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR) }; val dailyScoreTarget = 400L + (daySeed % 4) * 200L; val dailyMatchesTarget = 2L + (daySeed % 3); val dailyPvpTarget = 1L + (daySeed % 3); val dailyContext = LocalContext.current; val dailyPrefs = remember { dailyContext.getSharedPreferences("mido_daily", android.content.Context.MODE_PRIVATE) }; val dailyBase = remember(todayKey) { if (!dailyPrefs.contains(todayKey + "_matches")) { dailyPrefs.edit().putLong(todayKey + "_matches", profile.matchesPlayed).putLong(todayKey + "_pvp", profile.pvpKills).apply() }; Pair(dailyPrefs.getLong(todayKey + "_matches", profile.matchesPlayed), dailyPrefs.getLong(todayKey + "_pvp", profile.pvpKills)) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Image(
@@ -238,30 +238,30 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 MissionPill(
-                    title = "دمر الدرونات (500+)",
+                    title = "يومي: دمر الدرونات ($dailyScoreTarget+)",
                     reward = 150L,
-                    done = profile.droneHighScore >= 500L,
-                    claimed = "drone_500" in claimedMissions,
+                    done = profile.droneHighScore >= dailyScoreTarget,
+                    claimed = ("daily_" + todayKey + "_drone") in claimedMissions,
                     color = ElectricCyan,
-                    onClaim = { onClaimMission("drone_500", 150L, "تحدي الدرونات") },
+                    onClaim = { onClaimMission(("daily_" + todayKey + "_drone"), 150L, "تحدي الدرونات") },
                     modifier = Modifier.weight(1f)
                 )
                 MissionPill(
-                    title = "العب 3 مباريات",
+                    title = "يومي: العب $dailyMatchesTarget مباريات",
                     reward = 200L,
-                    done = profile.matchesPlayed >= 3L,
-                    claimed = "play_3" in claimedMissions,
+                    done = profile.matchesPlayed - dailyBase.first >= dailyMatchesTarget,
+                    claimed = ("daily_" + todayKey + "_matches") in claimedMissions,
                     color = GoldRank,
-                    onClaim = { onClaimMission("play_3", 200L, "مهمة المثابرة") },
+                    onClaim = { onClaimMission(("daily_" + todayKey + "_matches"), 200L, "مهمة المثابرة") },
                     modifier = Modifier.weight(1f)
                 )
                 MissionPill(
-                    title = "حقق إقصاء PvP",
+                    title = "يومي: حقق $dailyPvpTarget إقصاء PvP",
                     reward = 250L,
-                    done = profile.pvpKills >= 1L,
-                    claimed = "pvp_kill_1" in claimedMissions,
+                    done = profile.pvpKills - dailyBase.second >= dailyPvpTarget,
+                    claimed = ("daily_" + todayKey + "_pvp") in claimedMissions,
                     color = EmeraldHeal,
-                    onClaim = { onClaimMission("pvp_kill_1", 250L, "أول إقصاء أونلاين") },
+                    onClaim = { onClaimMission(("daily_" + todayKey + "_pvp"), 250L, "أول إقصاء أونلاين") },
                     modifier = Modifier.weight(1f)
                 )
             }
