@@ -152,7 +152,7 @@ jobs:
             "" \
             "Firebase: $FIREBASE_NOTE" \
             "" \
-            "Mido VR Pro v1.3.2 update: drones stay anchored to their specific wall spot using the real camera field of view and stabilized sensors, plus a labeled WEAPON button to change weapon in every mode. Earlier: wall-anchored drones, on-device AI body identification, one firing line, private self photos with a separate public profile. Interface unchanged." \
+            "Mido VR Pro v1.3.3 update: save button for weapon choice that persists locally and in your profile, and forced in-app update when a new version is published. Previous update: drones stay anchored to their specific wall spot using the real camera field of view and stabilized sensors, plus a labeled WEAPON button to change weapon in every mode. Earlier: wall-anchored drones, on-device AI body identification, one firing line, private self photos with a separate public profile. Interface unchanged." \
             > release-notes.md
           cat release-notes.md
 
