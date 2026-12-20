@@ -1,0 +1,157 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile storing gamer name, weapon loadout, compressed body and face snapshots, stats, and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Player display name (2-30 characters)." },
+        "selectedWeaponId": { "type": "string", "description": "Active weapon identifier from the arsenal." },
+        "bodyPhotoBase64": { "type": "string", "description": "Optional compressed JPEG Base64 body photo for multiplayer target rendering." },
+        "facePhotoBase64": { "type": "string", "description": "Optional compressed JPEG Base64 face photo for player avatar." },
+        "totalPoints": { "type": "integer", "description": "Cumulative ranked points." },
+        "droneHighScore": { "type": "integer", "description": "Best score achieved in AR Wall Drone mode." },
+        "pvpKills": { "type": "integer", "description": "Total online multiplayer eliminations." },
+        "pvpDeaths": { "type": "integer", "description": "Total online multiplayer deaths." },
+        "pvpWins": { "type": "integer", "description": "Total online multiplayer match victories." },
+        "matchesPlayed": { "type": "integer", "description": "Total completed matches." },
+        "invertGyro": { "type": "boolean", "description": "Optional gyroscope invert preference." },
+        "sensitivity": { "type": "number", "description": "Optional gyro aim sensitivity multiplier (0.3-3.0)." },
+        "soundEnabled": { "type": "boolean", "description": "Optional SFX toggle." },
+        "hapticsEnabled": { "type": "boolean", "description": "Optional haptic feedback toggle." },
+        "weaponSkin": { "type": "string", "description": "Optional gunsmith skin enum name." },
+        "weaponOptic": { "type": "string", "description": "Optional gunsmith optic enum name." },
+        "weaponBarrel": { "type": "string", "description": "Optional gunsmith barrel enum name." },
+        "weaponLaser": { "type": "string", "description": "Optional gunsmith laser enum name." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "selectedWeaponId", "totalPoints", "droneHighScore", "pvpKills", "pvpDeaths", "pvpWins", "matchesPlayed", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public competitive ranking record without personal PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Public gamer tag." },
+        "facePhotoBase64": { "type": "string", "description": "Optional compressed face thumbnail." },
+        "rankTier": { "type": "string", "enum": ["BRONZE", "SILVER", "GOLD", "PLATINUM", "DIAMOND", "LEGEND"] },
+        "totalPoints": { "type": "integer" },
+        "droneHighScore": { "type": "integer" },
+        "pvpKills": { "type": "integer" },
+        "pvpWins": { "type": "integer" },
+        "matchesPlayed": { "type": "integer" },
+        "favoriteWeapon": { "type": "string" },
+        "publicEntry": { "type": "boolean", "description": "Explicit visibility flag queried by leaderboard list." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "rankTier", "totalPoints", "droneHighScore", "pvpKills", "pvpWins", "matchesPlayed", "favoriteWeapon", "publicEntry", "updatedAt"]
+    },
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "Online multiplayer PvP lobby and match state keyed by 6-char room code.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "status": { "type": "string", "enum": ["WAITING", "PLAYING", "FINISHED"] },
+        "maxPlayers": { "type": "integer" },
+        "memberUids": { "type": "array", "description": "Bounded list (max 8) of participant UIDs." },
+        "mapPreset": { "type": "string", "enum": ["AR_ARENA", "NIGHT_GRID", "CYBER_WALL"] },
+        "targetKills": { "type": "integer" },
+        "winnerUid": { "type": "string" },
+        "winnerName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomCode", "hostUid", "status", "maxPlayers", "memberUids", "mapPreset", "targetKills", "createdAt", "updatedAt"]
+    },
+    "RoomPlayerState": {
+      "title": "RoomPlayerState",
+      "description": "Per-player live state inside a multiplayer room including body/face target images, HP, healing lock, and spatial orientation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "roomCode": { "type": "string" },
+        "displayName": { "type": "string" },
+        "bodyPhotoBase64": { "type": "string" },
+        "facePhotoBase64": { "type": "string" },
+        "weaponId": { "type": "string" },
+        "hp": { "type": "integer" },
+        "maxHp": { "type": "integer" },
+        "alive": { "type": "boolean" },
+        "healingActive": { "type": "boolean" },
+        "healEndsAtEpochMs": { "type": "integer" },
+        "yawDeg": { "type": "number" },
+        "pitchDeg": { "type": "number" },
+        "kills": { "type": "integer" },
+        "deaths": { "type": "integer" },
+        "score": { "type": "integer" },
+        "shieldActive": { "type": "boolean", "description": "Optional active energy shield state reducing incoming damage by 65%." },
+        "quickEmote": { "type": "string", "description": "Optional tactical quick emote phrase." },
+        "emoteAtEpochMs": { "type": "integer", "description": "Optional epoch millis when quick emote was sent." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "roomCode", "displayName", "weaponId", "hp", "maxHp", "alive", "healingActive", "healEndsAtEpochMs", "yawDeg", "pitchDeg", "kills", "deaths", "score", "updatedAt"]
+    },
+    "RoomHitEvent": {
+      "title": "RoomHitEvent",
+      "description": "Low-latency damage event dispatched by attacker targeting a specific opponent inside a room.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string" },
+        "attackerUid": { "type": "string" },
+        "attackerName": { "type": "string" },
+        "targetUid": { "type": "string" },
+        "weaponId": { "type": "string" },
+        "hitZone": { "type": "string", "enum": ["HEAD", "BODY", "FLASH"] },
+        "damage": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomCode", "attackerUid", "attackerName", "targetUid", "weaponId", "hitZone", "damage", "createdAt"]
+    },
+    "AppVersionConfig": {
+      "title": "AppVersionConfig",
+      "description": "Remote configuration controlling mandatory and optional in-app updates.",
+      "type": "object",
+      "properties": {
+        "latestVersionCode": { "type": "integer" },
+        "minRequiredVersionCode": { "type": "integer" },
+        "latestVersionName": { "type": "string" },
+        "changelog": { "type": "string" },
+        "updateUrl": { "type": "string" },
+        "mandatory": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["latestVersionCode", "minRequiredVersionCode", "latestVersionName", "changelog", "updateUrl", "mandatory", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-scoped player profile documents."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public competitive leaderboard entries without PII."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/GameRoom" },
+      "description": "Active online multiplayer rooms keyed by 6-character room code."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayerState" },
+      "description": "Individual live player telemetry and captured body/face avatars within a room."
+    },
+    "/rooms/{roomId}/hits/{hitId}": {
+      "schema": { "$ref": "#/entities/RoomHitEvent" },
+      "description": "Targeted shot damage events queried by targetUid."
+    },
+    "/app_config/{docId}": {
+      "schema": { "$ref": "#/entities/AppVersionConfig" },
+      "description": "Remote app update configuration (document id: version)."
+    }
+  }
+}

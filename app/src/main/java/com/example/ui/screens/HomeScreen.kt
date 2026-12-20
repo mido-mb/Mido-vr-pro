@@ -1,0 +1,403 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.MilitaryTech
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.ImageUtils
+import com.example.data.RankTier
+import com.example.data.UserProfile
+import com.example.game.DroneGameMode
+import com.example.game.GunsmithLoadout
+import com.example.game.WeaponArsenal
+import com.example.game.WeaponBarrel
+import com.example.game.WeaponLaser
+import com.example.game.WeaponOptic
+import com.example.game.WeaponSkin
+import com.example.ui.components.WeaponSilhouettePreview
+import com.example.ui.theme.CrimsonAlert
+import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.EmeraldHeal
+import com.example.ui.theme.GoldRank
+import com.example.ui.theme.TacticalSurface
+import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.VoidNavy
+
+@Composable
+fun HomeScreen(
+    profile: UserProfile,
+    claimedMissions: Set<String>,
+    onClaimMission: (missionId: String, rewardPts: Long, label: String) -> Unit,
+    onPlayDrones: (DroneGameMode) -> Unit,
+    onOpenMultiplayer: () -> Unit,
+    onOpenArmory: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val loadout = remember(profile.weaponSkin, profile.weaponOptic, profile.weaponBarrel, profile.weaponLaser) {
+        GunsmithLoadout(
+            skin = WeaponSkin.safeValueOf(profile.weaponSkin),
+            optic = WeaponOptic.safeValueOf(profile.weaponOptic),
+            barrel = WeaponBarrel.safeValueOf(profile.weaponBarrel),
+            laser = WeaponLaser.safeValueOf(profile.weaponLaser)
+        )
+    }
+    val activeWeapon = remember(profile.selectedWeaponId, loadout) {
+        loadout.applyTo(WeaponArsenal.byId(profile.selectedWeaponId))
+    }
+    val rank = remember(profile.totalPoints) { RankTier.fromPoints(profile.totalPoints) }
+    val faceBitmap = remember(profile.facePhotoBase64) {
+        ImageUtils.decodeBase64ToImageBitmap(profile.facePhotoBase64)
+    }
+    var selectedDroneMode by remember { mutableStateOf(DroneGameMode.WAVES) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = R.drawable.img_arena_hero),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            VoidNavy.copy(alpha = 0.86f),
+                            VoidNavy.copy(alpha = 0.72f),
+                            VoidNavy.copy(alpha = 0.94f)
+                        )
+                    )
+                )
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Top Player Bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = TacticalSurface.copy(alpha = 0.9f),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.45f)),
+                    modifier = Modifier.clickable { onOpenSettings() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(VoidNavy)
+                                .border(1.5.dp, ElectricCyan, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (faceBitmap != null) {
+                                Image(faceBitmap, profile.displayName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            } else {
+                                Icon(Icons.Default.Person, null, tint = ElectricCyan)
+                            }
+                        }
+                        Column {
+                            Text(profile.displayName, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
+                            Text("${rank.arabicLabel} • ${profile.totalPoints} نقطة", style = MaterialTheme.typography.labelSmall, color = GoldRank)
+                        }
+                    }
+                }
+
+                // Active Weapon Quick Chip with live skin/attachments preview
+                Surface(
+                    color = TacticalSurface.copy(alpha = 0.9f),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, activeWeapon.accentColor.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .clickable { onOpenArmory() }
+                        .testTag("home_weapon_chip")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        WeaponSilhouettePreview(
+                            weapon = activeWeapon,
+                            loadout = loadout,
+                            modifier = Modifier.size(width = 76.dp, height = 34.dp)
+                        )
+                        Column {
+                            Text(activeWeapon.arabicName, style = MaterialTheme.typography.labelLarge, color = Color.White)
+                            Text("DMG ${activeWeapon.damage} • ${loadout.skin.arabicLabel}", style = MaterialTheme.typography.labelSmall, color = activeWeapon.accentColor)
+                        }
+                        Icon(Icons.Default.Tune, contentDescription = "Armory", tint = activeWeapon.accentColor)
+                    }
+                }
+            }
+
+            // Dual Game Mode Hero Cards
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                ModeHeroCard(
+                    title = stringResource(R.string.mode_drone_title),
+                    subtitle = selectedDroneMode.subtitle,
+                    badge = "أعلى نتيجة: ${profile.droneHighScore}",
+                    bannerRes = R.drawable.img_drone_mode_banner,
+                    accent = ElectricCyan,
+                    icon = Icons.Default.Radar,
+                    buttonLabel = "ابدأ ${selectedDroneMode.arabicLabel}",
+                    testTag = "play_drone_mode_card",
+                    onClick = { onPlayDrones(selectedDroneMode) },
+                    extraHeader = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DroneGameMode.entries.forEach { m ->
+                                FilterChip(
+                                    selected = selectedDroneMode == m,
+                                    onClick = { selectedDroneMode = m },
+                                    label = { Text(m.arabicLabel, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+
+                ModeHeroCard(
+                    title = stringResource(R.string.mode_pvp_title),
+                    subtitle = stringResource(R.string.mode_pvp_sub),
+                    badge = "إقصاءات: ${profile.pvpKills} • فوز: ${profile.pvpWins}",
+                    bannerRes = R.drawable.img_pvp_mode_banner,
+                    accent = CrimsonAlert,
+                    icon = Icons.Default.Groups,
+                    buttonLabel = "دخول الغرف",
+                    testTag = "play_pvp_mode_card",
+                    onClick = onOpenMultiplayer,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+            }
+
+            // Daily Missions Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MissionPill(
+                    title = "دمر الدرونات (500+)",
+                    reward = 150L,
+                    done = profile.droneHighScore >= 500L,
+                    claimed = "drone_500" in claimedMissions,
+                    color = ElectricCyan,
+                    onClaim = { onClaimMission("drone_500", 150L, "تحدي الدرونات") },
+                    modifier = Modifier.weight(1f)
+                )
+                MissionPill(
+                    title = "العب 3 مباريات",
+                    reward = 200L,
+                    done = profile.matchesPlayed >= 3L,
+                    claimed = "play_3" in claimedMissions,
+                    color = GoldRank,
+                    onClaim = { onClaimMission("play_3", 200L, "مهمة المثابرة") },
+                    modifier = Modifier.weight(1f)
+                )
+                MissionPill(
+                    title = "حقق إقصاء PvP",
+                    reward = 250L,
+                    done = profile.pvpKills >= 1L,
+                    claimed = "pvp_kill_1" in claimedMissions,
+                    color = EmeraldHeal,
+                    onClaim = { onClaimMission("pvp_kill_1", 250L, "أول إقصاء أونلاين") },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeHeroCard(
+    title: String,
+    subtitle: String,
+    badge: String,
+    bannerRes: Int,
+    accent: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    buttonLabel: String,
+    testTag: String,
+    onClick: () -> Unit,
+    extraHeader: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.65f)),
+        color = TacticalSurface,
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(id = bannerRes),
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                VoidNavy.copy(alpha = 0.35f),
+                                VoidNavy.copy(alpha = 0.72f),
+                                VoidNavy.copy(alpha = 0.94f)
+                            )
+                        )
+                    )
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = VoidNavy.copy(alpha = 0.8f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(Icons.Default.MilitaryTech, null, tint = accent, modifier = Modifier.size(14.dp))
+                        Text(badge, style = MaterialTheme.typography.labelSmall, color = Color.White)
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                extraHeader?.invoke()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                    Text(title, style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                Spacer(Modifier.height(2.dp))
+                Surface(color = accent, shape = RoundedCornerShape(12.dp)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Default.PlayArrow, null, tint = VoidNavy, modifier = Modifier.size(20.dp))
+                        Text(buttonLabel, style = MaterialTheme.typography.labelLarge, color = VoidNavy, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MissionPill(
+    title: String,
+    reward: Long,
+    done: Boolean,
+    claimed: Boolean,
+    color: Color,
+    onClaim: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = if (done && !claimed) color.copy(alpha = 0.22f) else TacticalSurface.copy(alpha = 0.88f),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, if (done && !claimed) color else color.copy(alpha = 0.28f)),
+        modifier = modifier.clickable(enabled = done && !claimed, onClick = onClaim)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Default.CardGiftcard, null, tint = if (claimed) TextSecondary else color, modifier = Modifier.size(16.dp))
+                Text(title, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+            }
+            Text(
+                text = when {
+                    claimed -> "تم ✓"
+                    done -> "استلام +$reward"
+                    else -> "+$reward"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (claimed) TextSecondary else color,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}

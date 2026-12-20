@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">mido vr</string>
+    <string name="tagline">ساحة القتال بالواقع المعزز</string>
+    <string name="sign_in_google">تسجيل الدخول عبر Google</string>
+    <string name="sign_in_subtitle">سجّل حسابك للعب الجماعي، حفظ صورة جسمك ووجهك، والتنافس في لوحة الصدارة العالمية</string>
+    <string name="mode_drone_title">صيد الدرونات</string>
+    <string name="mode_drone_sub">امسح الحائط وثبّت الدرونات في الواقع</string>
+    <string name="mode_pvp_title">المواجهة الجماعية</string>
+    <string name="mode_pvp_sub">أنشئ غرفة أو ادخل بالكود ضد أصدقائك</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_armory">الترسانة</string>
+    <string name="nav_leaderboard">الصدارة</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="heal_button">شحن الدم</string>
+    <string name="healing_locked">قيد الشحن — إطلاق النار مغلق</string>
+    <string name="reload_button">إعادة تعبئة</string>
+    <string name="fire_button">إطلاق</string>
+    <string name="scan_wall_prompt">وجّه الكاميرا نحو الحائط واضغط مسح لتثبيت الدرونات</string>
+    <string name="scan_wall_action">مسح الحائط وتثبيت الدرونات</string>
+    <string name="rescan_wall">إعادة المسح</string>
+    <string name="update_required_title">تحديث إجباري متوفر</string>
+    <string name="update_optional_title">تحديث جديد متوفر</string>
+    <string name="update_now">تحديث الآن من التطبيق</string>
+    <string name="check_updates">التحقق من التحديثات</string>
+    <string name="camera_permission_needed">يحتاج التطبيق لصلاحية الكاميرا لتشغيل وضع الواقع المعزز والتصوير</string>
+    <string name="grant_camera">تفعيل الكاميرا</string>
+    <string name="capture_body">تصوير الجسم</string>
+    <string name="capture_face">تصوير الوجه</string>
+    <string name="create_room">إنشاء غرفة</string>
+    <string name="join_room">دخول بالكود</string>
+    <string name="room_code_hint">أدخل كود الغرفة</string>
+    <string name="start_match">بدء المواجهة</string>
+    <string name="leave_room">مغادرة الغرفة</string>
+    <string name="sign_out">تسجيل الخروج</string>
+</resources>
