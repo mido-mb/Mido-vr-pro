@@ -66,7 +66,8 @@ class GameRepository(
             if (snap.exists()) {
                 val existing = snap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                     ?: UserProfile(userId = uid)
-                Result.success(existing)
+                syncLeaderboardEntry(existing.copy(userId = uid))
+                Result.success(existing.copy(userId = uid))
             } else {
                 val safeName = sanitizeDisplayName(defaultName)
                 val payload = mapOf(
@@ -224,12 +225,16 @@ class GameRepository(
             val uid = requireUserId()
             path = "users/$uid"
             require(base64.length <= 220000) { "Body photo too large; please retake." }
+            val identification = identifyBodyPhoto(base64)
             db.collection("users").document(uid).update(
                 mapOf(
-                    "bodyPhotoBase64" to hideFaceInBodyPhoto(base64),
+                    "bodyPhotoBase64" to hideFaceInBodyPhoto(base64, identification.bounds),
+                    "bodyIdSignature" to identification.signature.take(32),
+                    "bodyBounds" to identification.bounds.take(120),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
+            runCatching { db.collection("users").document(uid).get().await().toObject(UserProfile::class.java)?.let { syncLeaderboardEntry(it.copy(userId = uid)) } }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -350,7 +355,6 @@ class GameRepository(
         val payload = mapOf(
             "userId" to uid,
             "displayName" to sanitizeDisplayName(profile.displayName),
-            "facePhotoBase64" to "",
             "rankTier" to RankTier.fromPoints(profile.totalPoints).name,
             "totalPoints" to profile.totalPoints,
             "droneHighScore" to profile.droneHighScore,
@@ -363,12 +367,31 @@ class GameRepository(
         ).filterValues { it != null }
         try {
             docRef.set(payload).await()
+        db.collection("publicProfiles").document(uid).set(
+            mapOf(
+                "userId" to uid,
+                "displayName" to profile.displayName.ifBlank { "Player" }.take(40),
+                "bodyIdSignature" to profile.bodyIdSignature.take(32),
+                "points" to profile.totalPoints,
+                "rankTier" to profile.rankTier,
+                "totalKills" to profile.pvpKills,
+                "totalDeaths" to profile.pvpDeaths,
+                "totalWins" to profile.pvpWins,
+                "selectedWeaponId" to profile.selectedWeaponId,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, "leaderboard/$uid")
         }
     }
+
+    fun observePublicProfile(userId: String): Flow<PublicProfile?> =
+        db.collection("publicProfiles").document(userId).snapshots().map { snapshot ->
+            snapshot.toObject(PublicProfile::class.java)?.copy(userId = snapshot.id)
+        }
 
     fun observeLeaderboard(): Flow<List<LeaderboardEntry>> =
         db.collection("leaderboard")
@@ -612,8 +635,9 @@ class GameRepository(
                 "userId" to uid,
                 "roomCode" to roomCode,
                 "displayName" to sanitizeDisplayName(profile.displayName),
-                "bodyPhotoBase64" to hideFaceInBodyPhoto(profile.bodyPhotoBase64.takeIf { it.isNotBlank() }.orEmpty()),
-                "facePhotoBase64" to "",
+                "bodyPhotoBase64" to hideFaceInBodyPhoto(profile.bodyPhotoBase64, profile.bodyBounds),
+                "bodyIdSignature" to profile.bodyIdSignature.take(32),
+                "bodyBounds" to profile.bodyBounds.take(120),
                 "weaponId" to profile.selectedWeaponId.ifBlank { "mido_plasma_x1" }.take(40),
                 "hp" to hp.coerceIn(0L, 100L),
                 "maxHp" to 100L,
