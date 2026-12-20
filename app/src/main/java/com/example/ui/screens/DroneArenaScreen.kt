@@ -129,7 +129,7 @@ private data class WallDrone(
     val accent: Color,
     val hitFlash: Float = 0f,
     val stunnedMs: Long = 0L,
-    val attackCooldownMs: Long = 3500L
+    val attackCooldownMs: Long = 3500L, val velYawDeg: Float = 3.2f, val velPitchDeg: Float = 1.6f, val strafePhase: Float = 0f
 )
 
 private data class ExplosionBurst(
@@ -201,7 +201,7 @@ fun DroneArenaScreen(
     var flashCooldownSec by remember { mutableIntStateOf(0) }
     var flashScreenAlpha by remember { mutableFloatStateOf(0f) }
     var shieldActiveMs by remember { mutableLongStateOf(0L) }
-    var shieldCooldownSec by remember { mutableIntStateOf(0) }
+    var shieldCooldownSec by remember { mutableIntStateOf(0) }; var shieldHp by remember { mutableIntStateOf(0) }
     val isShieldActive = shieldActiveMs > 0L
 
     // Weapon state (locked to AWP in SNIPER_ONLY mode)
@@ -261,7 +261,7 @@ fun DroneArenaScreen(
                         else -> 0.9f
                     },
                     kind = kind,
-                    accent = accent,
+                    accent = accent, velYawDeg = if (idx % 2 == 0) 3.2f else -3.2f, velPitchDeg = if (idx % 3 == 0) 1.8f else -1.4f, strafePhase = idx * 1.37f,
                     attackCooldownMs = if (gameMode == DroneGameMode.BLITZ_60) {
                         Random.nextLong(2200L, 4200L)
                     } else {
@@ -330,7 +330,7 @@ fun DroneArenaScreen(
                             "HEAVY" -> 9
                             else -> 5
                         }
-                        val dmg = if (isShieldActive) (rawDmg * 0.35f).roundToInt().coerceAtLeast(1) else rawDmg
+                        val absorbed = if (shieldActiveMs > 0L) minOf(shieldHp, rawDmg) else 0; if (absorbed > 0) { shieldHp -= absorbed; if (shieldHp <= 0) { shieldActiveMs = 0L; shieldHp = 0; soundFx.playDamageTaken() } }; val dmg = rawDmg - absorbed
                         playerHp = (playerHp - dmg).coerceAtLeast(0)
                         damageFlash = if (isShieldActive) 0.35f else 0.85f
                         shakeIntensity = if (isShieldActive) 4f else 12f
@@ -345,7 +345,7 @@ fun DroneArenaScreen(
                         }
                     }
                 }
-                drones[i] = d.copy(hitFlash = newFlash, stunnedMs = newStun, attackCooldownMs = newCd)
+                drones[i] = run { val speedMul = (when (d.kind) { "BOSS" -> 0.55f; "HEAVY" -> 0.8f; else -> 1.35f }) * (1f + wave * 0.06f); val evading = d.hitFlash > 0.25f || d.hp < d.maxHp * 0.3f; val strafe = sin(now / 550.0 + d.strafePhase).toFloat(); var vy = d.velYawDeg * speedMul * (if (evading) 2.1f else 1f); if (d.kind == "BOSS" && !evading) vy += -d.relYawDeg * 0.05f; val vp = d.velPitchDeg * speedMul + strafe * 1.8f; var ny = d.relYawDeg + vy * (dt / 1000f); var np = d.relPitchDeg + vp * (dt / 1000f); var nvy = d.velYawDeg; var nvp = d.velPitchDeg; if (ny > 36f || ny < -36f) { nvy = -d.velYawDeg; ny = ny.coerceIn(-36f, 36f) }; if (np > 20f || np < -20f) { nvp = -d.velPitchDeg; np = np.coerceIn(-20f, 20f) }; d.copy(relYawDeg = if (newStun > 0L) d.relYawDeg else ny, relPitchDeg = if (newStun > 0L) d.relPitchDeg else np, velYawDeg = nvy, velPitchDeg = nvp, hitFlash = newFlash, stunnedMs = newStun, attackCooldownMs = newCd) }
             }
 
             // Decay explosions
@@ -407,14 +407,14 @@ fun DroneArenaScreen(
 
     fun triggerShield() {
         if (!wallScanned || gameOver || shieldCooldownSec > 0 || isShieldActive) return
-        shieldActiveMs = 4500L
+        shieldActiveMs = 6000L; shieldHp = 60
         shieldCooldownSec = 18
         soundFx.playShieldActivate()
     }
 
     // Determine currently locked drone relative to center reticle
     val fovHalf = (cameraHorizontalFovDeg / 2f).coerceIn(24f, 55f)
-    var lockedDroneIndex = -1
+    var lockedDroneIndex = -1; var lockedDist = Float.MAX_VALUE
     var lockedIsCrit = false
     if (wallScanned) {
         for (idx in drones.indices) {
@@ -425,10 +425,10 @@ fun DroneArenaScreen(
             val dPitch = worldPitch - orientation.pitchDeg
             val dist = hypot(dYaw, dPitch)
             val hitRadius = 8.8f * d.scale
-            if (dist <= hitRadius) {
+            if (dist <= hitRadius * 1.18f && dist < lockedDist) { lockedDist = dist;
                 lockedDroneIndex = idx
                 lockedIsCrit = dist <= 3.7f * d.scale
-                break
+                // nearest target wins (accurate aim)
             }
         }
     }
@@ -518,7 +518,7 @@ fun DroneArenaScreen(
     LaunchedEffect(isAutoFiring, currentWeapon.id, isHealingLocked, isReloading, gameOver) {
         while (isAutoFiring && !isHealingLocked && !isReloading && !gameOver) {
             fireShot()
-            if (currentWeapon.fireMode == FireMode.SEMI) break
+            if (currentWeapon.fireMode == FireMode.SEMI) // nearest target wins (accurate aim)
             delay(currentWeapon.fireRateMs.coerceAtLeast(50L))
         }
     }
@@ -794,7 +794,7 @@ fun DroneArenaScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                if (isShieldActive) "SHIELD+HP" else "HP",
+                                if (isShieldActive) "SHIELD $shieldHp+HP" else "HP",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isShieldActive) ElectricCyan else TextSecondary
                             )
@@ -958,7 +958,7 @@ fun DroneArenaScreen(
                         playerHp = 100
                         flashCooldownSec = 0
                         shieldCooldownSec = 0
-                        shieldActiveMs = 0L
+                        shieldActiveMs = 0L; shieldHp = 0
                         killFeed.clear()
                         spawnWave(1)
                         wallScanned = true
@@ -1316,7 +1316,7 @@ fun DroneArenaScreen(
                                     healRemainingSec = 0
                                     flashCooldownSec = 0
                                     shieldCooldownSec = 0
-                                    shieldActiveMs = 0L
+                                    shieldActiveMs = 0L; shieldHp = 0
                                     killFeed.clear()
                                     gameOver = false
                                     spawnWave(1)
