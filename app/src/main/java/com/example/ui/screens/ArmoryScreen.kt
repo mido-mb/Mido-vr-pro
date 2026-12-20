@@ -161,16 +161,16 @@ fun ArmoryScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(inspected.name, style = MaterialTheme.typography.headlineMedium, color = Color(inspected.accentColor), fontWeight = FontWeight.Bold)
+                    Text(inspected.name, style = MaterialTheme.typography.headlineMedium, color = inspected.accentColor, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(inspected.category + " • " + inspected.fireMode, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text(inspected.category.arabicLabel + " • " + inspected.fireMode.arabicLabel, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("انقر مرتين على السلاح لتجهيزه", color = ElectricCyan, style = MaterialTheme.typography.bodySmall)
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(inspected.arabicName, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
-            Text(inspected.name + " • " + inspected.category, color = ElectricCyan, style = MaterialTheme.typography.bodyMedium)
+            Text(inspected.name + " • " + inspected.category.arabicLabel, color = ElectricCyan, style = MaterialTheme.typography.bodyMedium)
             Spacer(modifier = Modifier.height(16.dp))
             StatRow("الضرر", inspected.damage)
             StatRow("الدقة", inspected.accuracyStat)
@@ -277,7 +277,7 @@ private fun WeaponListItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(weapon.arabicName, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    weapon.name + " • " + weapon.category,
+                    weapon.name + " • " + weapon.category.arabicLabel,
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall
                 )
