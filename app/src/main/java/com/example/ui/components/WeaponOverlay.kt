@@ -71,7 +71,7 @@ fun FirstPersonWeaponAndReticle(
 
         // Tactical Laser Sight beam from muzzle directly to center reticle
         val laserColor = loadout.laser.beamColor
-        if (laserColor != null && !isReloading && !isHealingLocked) {
+        if (laserColor != null && !isReloading && !isHealingLocked && tracerAlpha <= 0.04f) {
             val laserStart = Offset(weaponOriginX - 210f, weaponOriginY - 195f)
             drawLine(
                 color = laserColor.copy(alpha = 0.42f),
@@ -97,13 +97,7 @@ fun FirstPersonWeaponAndReticle(
                 strokeWidth = 7f * tracerAlpha,
                 cap = StrokeCap.Round
             )
-            drawLine(
-                color = Color.White.copy(alpha = tracerAlpha),
-                start = start,
-                end = Offset(cx, cy),
-                strokeWidth = 2.8f * tracerAlpha,
-                cap = StrokeCap.Round
-            )
+            
         }
 
         if (tracerAlpha > 0.01f) {
@@ -115,12 +109,7 @@ fun FirstPersonWeaponAndReticle(
                 bulletStart.x + (exactCrosshair.x - bulletStart.x) * bulletProgress,
                 bulletStart.y + (exactCrosshair.y - bulletStart.y) * bulletProgress
             )
-            val trailProgress = maxOf(0f, bulletProgress - 0.22f)
-            val trailStart = Offset(
-                bulletStart.x + (exactCrosshair.x - bulletStart.x) * trailProgress,
-                bulletStart.y + (exactCrosshair.y - bulletStart.y) * trailProgress
-            )
-            drawLine(weapon.muzzleColor.copy(alpha = 0.95f), trailStart, bulletHead, strokeWidth = 7f, cap = StrokeCap.Round)
+            
             drawCircle(Color.White, radius = 7f, center = bulletHead)
             drawCircle(weapon.muzzleColor, radius = 11f, center = bulletHead, alpha = 0.55f)
             if (bulletProgress > 0.92f) {
