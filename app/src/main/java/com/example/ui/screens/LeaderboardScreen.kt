@@ -156,7 +156,7 @@ fun LeaderboardScreen(
                                                 color = if (idx == 0) GoldRank else ElectricCyan,
                                                 fontWeight = FontWeight.Bold
                                             )
-                                            AvatarCircle(hideFaceInBodyPhoto(entry.bodyPhotoBase64), 34.dp, ElectricCyan)
+                                            AvatarCircle("", 34.dp, ElectricCyan)
                                             Column {
                                                 Text(
                                                     text = if (isMe) "${entry.displayName} (أنت)" else entry.displayName,
@@ -211,7 +211,7 @@ private fun PodiumCard(rank: Int, entry: LeaderboardEntry, metricValue: String, 
                     Text("$rank", color = VoidNavy, fontWeight = FontWeight.Bold)
                 }
             }
-            AvatarCircle(hideFaceInBodyPhoto(entry.bodyPhotoBase64), 42.dp, color)
+            AvatarCircle("", 42.dp, color)
             Column(modifier = Modifier.weight(1f)) {
                 Text(entry.displayName, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
                 Text(metricValue, style = MaterialTheme.typography.labelMedium, color = color)

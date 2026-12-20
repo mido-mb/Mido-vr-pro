@@ -67,6 +67,9 @@ import java.security.MessageDigest
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun SettingsScreen(
@@ -94,6 +97,9 @@ fun SettingsScreen(
     var pubChangelog by remember { mutableStateOf("تحديث إجباري جديد يتضمن تحسينات وأسلحة جديدة.") }
     var pubUrl by remember { mutableStateOf("") }
     var pubMandatory by remember { mutableStateOf(true) }
+    var publishCode by remember { mutableStateOf("") }
+    var publishUnlocked by remember { mutableStateOf(false) }
+    var publishCodeError by remember { mutableStateOf(false) }
 
     val bodyBmp = remember(profile.bodyPhotoBase64) { ImageUtils.decodeBase64ToImageBitmap(profile.bodyPhotoBase64) }
     val faceBmp = remember(profile.facePhotoBase64) { ImageUtils.decodeBase64ToImageBitmap(profile.facePhotoBase64) }

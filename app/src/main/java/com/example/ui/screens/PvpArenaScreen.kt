@@ -1144,7 +1144,7 @@ private fun OpponentBodyCard(
     modifier: Modifier = Modifier
 ) {
     val bodyBmp = remember(peer.bodyPhotoBase64) { ImageUtils.decodeBase64ToImageBitmap(peer.bodyPhotoBase64) }
-    val faceBmp = remember(peer.facePhotoBase64) { ImageUtils.decodeBase64ToImageBitmap(hideFaceInBodyPhoto(\1.bodyPhotoBase64)) }
+    val faceBmp = remember(peer.bodyPhotoBase64) { ImageUtils.decodeBase64ToImageBitmap(hideFaceInBodyPhoto(peer.bodyPhotoBase64)) }
     val hpFrac = (peer.hp.toFloat() / peer.maxHp.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
     val showEmote = peer.quickEmote.isNotBlank() && (System.currentTimeMillis() - peer.emoteAtEpochMs) < 7000L
     val frameColor = when {

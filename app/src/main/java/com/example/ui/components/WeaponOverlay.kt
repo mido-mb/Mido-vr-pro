@@ -108,7 +108,7 @@ fun FirstPersonWeaponAndReticle(
 
         if (tracerAlpha > 0.01f) {
             // Bullet head travels muzzle -> exact crosshair centre, no spread.
-            val bulletStart = Offset(weaponOrigin.x - 235f, weaponOrigin.y - 215f)
+            val bulletStart = Offset(cx + 235f, cy + 215f)
             val exactCrosshair = Offset(cx, cy)
             val bulletProgress = ((1f - tracerAlpha) * 2.2f).coerceIn(0f, 1f)
             val bulletHead = Offset(

@@ -77,6 +77,7 @@ import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.VoidNavy
 import com.example.data.hideFaceInBodyPhoto
 import com.example.data.bodySignature
+import androidx.compose.material3.LinearProgressIndicator
 
 @Composable
 fun MultiplayerLobbyScreen(
