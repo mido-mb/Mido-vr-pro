@@ -1221,7 +1221,7 @@ fun DroneArenaScreen(
         }
 
         // Quick Weapon Swap Drawer
-        if (showWeaponDrawer && wallScanned && !gameOver && gameMode != DroneGameMode.SNIPER_ONLY) {
+        if (showWeaponDrawer && wallScanned && !gameOver) {
             Surface(
                 color = TacticalSurface.copy(alpha = 0.96f),
                 shape = RoundedCornerShape(18.dp),
