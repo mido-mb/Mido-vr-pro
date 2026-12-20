@@ -43,6 +43,7 @@ class SpatialOrientationEngine(private val context: Context) : SensorEventListen
     private var smoothYaw = 0f
     private var smoothPitch = 0f
     private var initialized = false
+    private var pendingRecenter = false
     private var fallbackOffsetYaw = 0f
     private var fallbackOffsetPitch = 0f
     var invertPitch: Boolean = false
@@ -80,6 +81,7 @@ class SpatialOrientationEngine(private val context: Context) : SensorEventListen
     }
 
     fun recenter(): Pair<Float, Float> {
+        if (!initialized) pendingRecenter = true
         val current = _orientation.value
         return current.yawDeg to current.pitchDeg
     }
@@ -104,47 +106,21 @@ class SpatialOrientationEngine(private val context: Context) : SensorEventListen
         }
         if (!computed) return
 
-        val displayRotation = getCurrentDisplayRotation()
-        when (displayRotation) {
-            Surface.ROTATION_90 -> {
-                SensorManager.remapCoordinateSystem(
-                    rotationMatrix,
-                    SensorManager.AXIS_Y,
-                    SensorManager.AXIS_MINUS_X,
-                    remappedMatrix
-                )
-            }
-            Surface.ROTATION_270 -> {
-                // Flipped / reverse landscape ("الهاتف مقلوب")
-                SensorManager.remapCoordinateSystem(
-                    rotationMatrix,
-                    SensorManager.AXIS_MINUS_Y,
-                    SensorManager.AXIS_X,
-                    remappedMatrix
-                )
-            }
-            Surface.ROTATION_180 -> {
-                SensorManager.remapCoordinateSystem(
-                    rotationMatrix,
-                    SensorManager.AXIS_MINUS_X,
-                    SensorManager.AXIS_MINUS_Y,
-                    remappedMatrix
-                )
-            }
-            else -> {
-                System.arraycopy(rotationMatrix, 0, remappedMatrix, 0, 9)
-            }
-        }
-
-        SensorManager.getOrientation(remappedMatrix, orientationAngles)
-        val rawYaw = Math.toDegrees(orientationAngles[0].toDouble()).toFloat()
-        var rawPitch = Math.toDegrees(orientationAngles[1].toDouble()).toFloat()
+        // Camera forward vector (-Z device axis) in world coordinates.
+        // Stable when facing a wall in either landscape direction: yaw is the
+        // compass heading of the camera and pitch is its elevation.
+        val forwardEast = -rotationMatrix[2]
+        val forwardNorth = -rotationMatrix[5]
+        val forwardUp = -rotationMatrix[8]
+        val rawYaw = Math.toDegrees(kotlin.math.atan2(forwardEast.toDouble(), forwardNorth.toDouble())).toFloat()
+        var rawPitch = Math.toDegrees(kotlin.math.asin(forwardUp.coerceIn(-1f, 1f).toDouble())).toFloat()
         if (invertPitch) rawPitch = -rawPitch
 
         if (!initialized) {
             smoothYaw = rawYaw
             smoothPitch = rawPitch
             initialized = true
+            if (pendingRecenter) { fallbackOffsetYaw = normalizeAngle(-smoothYaw); fallbackOffsetPitch = -smoothPitch; pendingRecenter = false }
         } else {
             val yawDelta = shortestAngleDelta(smoothYaw, rawYaw)
             val pitchDelta = rawPitch - smoothPitch
