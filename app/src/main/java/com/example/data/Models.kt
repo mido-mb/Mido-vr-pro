@@ -79,8 +79,6 @@ data class UserProfile(
 @Keep
 @IgnoreExtraProperties
 /** Public profile: shared identity and stats only. Never contains self photos. */
-@Keep
-@IgnoreExtraProperties
 data class PublicProfile(
     @DocumentId val userId: String = "",
     val displayName: String = "",
@@ -94,6 +92,8 @@ data class PublicProfile(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+@Keep
+@IgnoreExtraProperties
 data class LeaderboardEntry(
     @DocumentId val id: String = "",
     val userId: String = "",
