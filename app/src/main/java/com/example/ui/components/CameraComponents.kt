@@ -95,11 +95,11 @@ fun rememberCameraPermissionState(): Pair<Boolean, () -> Unit> {
 fun LiveCameraBackground(
     modifier: Modifier = Modifier,
     lensFacing: Int = CameraSelector.LENS_FACING_BACK,
-    imageCapture: ImageCapture? = null
+    imageCapture: ImageCapture? = null, onHorizontalFovDeg: ((Float) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val previewView = remember {
+    androidx.compose.runtime.LaunchedEffect(lensFacing) { try { val cm = context.getSystemService(android.content.Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager; val facing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT else android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK; val camId = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) == facing }; if (camId != null) { val ch = cm.getCameraCharacteristics(camId); val focal = ch.get(android.hardware.camera2.CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull(); val phys = ch.get(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE); if (focal != null && phys != null && focal > 0f) { val fovDeg = (2.0 * kotlin.math.atan(phys.width / (2.0 * focal)) * 57.29577951308232).toFloat(); if (fovDeg in 40f..110f) onHorizontalFovDeg?.invoke(fovDeg) } } } catch (_: Exception) { } }; val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
