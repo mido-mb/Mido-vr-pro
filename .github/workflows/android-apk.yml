@@ -152,7 +152,7 @@ jobs:
             "" \
             "Firebase: $FIREBASE_NOTE" \
             "" \
-            "Mido VR Pro update: exact crosshair bullet, gyro aim improvement, face-hidden body scan with body/clothes identification, room HP, locked publishing panel, and original weapons/shields/maps/missions." \
+            "Mido VR Pro update: wall-anchored drones, on-device AI body identification, one firing line, private self photos with a separate public profile. Interface unchanged." \
             > release-notes.md
           cat release-notes.md
 
