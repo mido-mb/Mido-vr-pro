@@ -491,7 +491,7 @@ fun PvpArenaScreen(
             return
         }
         lastShotAt = now
-        ammo -= 1
+        ammo = (ammo - 1).coerceAtLeast(0)
         recoilAmount = (recoilAmount + currentWeapon.recoilKick * 0.42f).coerceAtMost(1f)
         muzzleFlash = 1f
         tracerAlpha = 1f
