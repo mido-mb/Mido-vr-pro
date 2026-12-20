@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,12 +45,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.data.AttachmentCatalog
-import com.example.data.AttachmentSlot
-import com.example.data.GunsmithLoadout
-import com.example.data.WeaponCatalog
-import com.example.data.WeaponDefinition
-import com.example.ui.components.WeaponPreview
+import com.example.game.BarrelAttachment
+import com.example.game.GunsmithLoadout
+import com.example.game.LaserAttachment
+import com.example.game.OpticAttachment
+import com.example.game.WeaponArsenal
+import com.example.game.WeaponSkin
+import com.example.game.WeaponSpec
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.TacticalSurface
@@ -62,40 +62,43 @@ import com.example.ui.theme.VoidNavy
 @Composable
 fun ArmoryScreen(
     equippedWeaponId: String,
-    loadout: GunsmithLoadout,
-    totalKills: Int,
+    currentLoadout: GunsmithLoadout,
+    playerTotalPoints: Long,
     onEquipWeapon: (String) -> Unit,
     onSaveGunsmith: (GunsmithLoadout) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var inspectedId by remember(equippedWeaponId) { mutableStateOf(equippedWeaponId) }
     var activeTab by remember { mutableStateOf("weapons") }
-    var savedWeaponId by remember { mutableStateOf<String?>(null) }
     var customizationSaved by remember { mutableStateOf(false) }
-    val inspected = WeaponCatalog.byId(inspectedId)
-    var draftLoadout by remember(loadout, inspectedId) { mutableStateOf(loadout) }
+    val inspected = WeaponArsenal.byId(inspectedId)
+    var draftLoadout by remember(currentLoadout, inspectedId) { mutableStateOf(currentLoadout) }
 
     LaunchedEffect(draftLoadout, inspectedId) {
         customizationSaved = false
     }
 
+    fun isUnlocked(weapon: WeaponSpec): Boolean =
+        playerTotalPoints >= weapon.unlockPoints.toLong()
+
     // Double-tap a weapon to equip it straight away.
-    fun equipWeapon(weapon: WeaponDefinition) {
+    fun equipWeapon(weapon: WeaponSpec) {
         inspectedId = weapon.id
-        savedWeaponId = null
-        onEquipWeapon(weapon.id)
+        if (isUnlocked(weapon)) {
+            onEquipWeapon(weapon.id)
+        }
     }
 
-    // Save the customization (attachments) for the inspected weapon and equip it.
+    // Save the customization for the inspected weapon and equip it.
     fun saveCustomization() {
         onSaveGunsmith(draftLoadout)
-        onEquipWeapon(inspected.id)
-        savedWeaponId = inspected.id
+        if (isUnlocked(inspected)) {
+            onEquipWeapon(inspected.id)
+        }
         customizationSaved = true
     }
 
     Row(modifier = modifier.fillMaxSize().background(VoidNavy).padding(20.dp)) {
-        // Left panel: weapon list
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             Text("الأسلحة", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
             Text("اختر سلاحك. انقر مرتين على أي سلاح لتجهيزه فورًا.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
@@ -118,16 +121,13 @@ fun ArmoryScreen(
             Spacer(modifier = Modifier.height(14.dp))
             if (activeTab == "weapons") {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(WeaponCatalog.weapons, key = { it.id }) { weapon ->
+                    items(WeaponArsenal.all, key = { it.id }) { weapon ->
                         WeaponListItem(
                             weapon = weapon,
                             isEquipped = weapon.id == equippedWeaponId,
                             isInspected = weapon.id == inspectedId,
-                            totalKills = totalKills,
-                            onClick = {
-                                inspectedId = weapon.id
-                                savedWeaponId = null
-                            },
+                            isUnlocked = isUnlocked(weapon),
+                            onClick = { inspectedId = weapon.id },
                             onDoubleClick = { equipWeapon(weapon) }
                         )
                     }
@@ -135,7 +135,7 @@ fun ArmoryScreen(
             } else {
                 GunsmithPanel(
                     loadout = draftLoadout,
-                    totalKills = totalKills,
+                    playerTotalPoints = playerTotalPoints,
                     onLoadoutChange = { draftLoadout = it },
                     modifier = Modifier.weight(1f)
                 )
@@ -144,7 +144,6 @@ fun ArmoryScreen(
 
         Spacer(modifier = Modifier.width(20.dp))
 
-        // Right panel: inspect + equip, save customization below
         Column(
             modifier = Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -152,7 +151,7 @@ fun ArmoryScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(210.dp)
+                    .height(170.dp)
                     .background(TacticalSurface, RoundedCornerShape(20.dp))
                     .combinedClickable(
                         onClick = {},
@@ -161,38 +160,41 @@ fun ArmoryScreen(
                     .testTag("armory_weapon_preview"),
                 contentAlignment = Alignment.Center
             ) {
-                WeaponPreview(
-                    weaponId = inspected.id,
-                    loadout = draftLoadout,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(inspected.name, style = MaterialTheme.typography.headlineMedium, color = Color(inspected.accentColor), fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(inspected.category + " • " + inspected.fireMode, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("انقر مرتين على السلاح لتجهيزه", color = ElectricCyan, style = MaterialTheme.typography.bodySmall)
+                }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            Text(inspected.nameAr, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
-            Text(inspected.nameEn + " • " + inspected.categoryAr, color = ElectricCyan, style = MaterialTheme.typography.bodyMedium)
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                "انقر مرتين على السلاح لتجهيزه",
-                color = TextSecondary,
-                style = MaterialTheme.typography.bodySmall
-            )
+            Text(inspected.arabicName, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
+            Text(inspected.name + " • " + inspected.category, color = ElectricCyan, style = MaterialTheme.typography.bodyMedium)
             Spacer(modifier = Modifier.height(16.dp))
             StatRow("الضرر", inspected.damage)
-            StatRow("معدل الإطلاق", inspected.fireRate)
-            StatRow("الدقة", inspected.accuracy)
-            StatRow("المدى", inspected.range)
-            StatRow("التحكم", inspected.control)
-            Spacer(modifier = Modifier.height(16.dp))
+            StatRow("الدقة", inspected.accuracyStat)
+            StatRow("الحركة", inspected.mobilityStat)
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
-                inspected.descriptionAr,
+                "المخزن: " + inspected.magazineSize + " • إعادة التلقيم: " + inspected.reloadTimeMs + "ms",
                 color = TextSecondary,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.fillMaxWidth()
             )
+            if (!isUnlocked(inspected)) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "يُفتح عند " + inspected.unlockPoints + " نقطة",
+                    color = CrimsonAlert,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             Spacer(modifier = Modifier.height(20.dp))
             Button(
                 onClick = { equipWeapon(inspected) },
-                enabled = inspected.id != equippedWeaponId,
+                enabled = inspected.id != equippedWeaponId && isUnlocked(inspected),
                 modifier = Modifier.fillMaxWidth().height(54.dp).testTag("equip_weapon_button"),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -203,7 +205,11 @@ fun ArmoryScreen(
                 )
             ) {
                 Text(
-                    if (inspected.id == equippedWeaponId) "✓ مجهّز حاليًا" else "تجهيز السلاح",
+                    when {
+                        inspected.id == equippedWeaponId -> "✓ مجهّز حاليًا"
+                        !isUnlocked(inspected) -> "🔒 مقفل"
+                        else -> "تجهيز السلاح"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -226,10 +232,10 @@ fun ArmoryScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
-            if (savedWeaponId == inspected.id) {
+            if (customizationSaved) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    "تم حفظ اختيارك وتجهيز السلاح.",
+                    "تم حفظ تخصيصك وتجهيز السلاح.",
                     color = ElectricCyan,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -241,14 +247,13 @@ fun ArmoryScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WeaponListItem(
-    weapon: WeaponDefinition,
+    weapon: WeaponSpec,
     isEquipped: Boolean,
     isInspected: Boolean,
-    totalKills: Int,
+    isUnlocked: Boolean,
     onClick: () -> Unit,
     onDoubleClick: () -> Unit
 ) {
-    val unlocked = totalKills >= weapon.unlockKills
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -269,18 +274,16 @@ private fun WeaponListItem(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(weapon.icon, style = MaterialTheme.typography.headlineMedium)
-            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(weapon.nameAr, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(weapon.arabicName, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    weapon.nameEn + " • " + weapon.categoryAr,
+                    weapon.name + " • " + weapon.category,
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall
                 )
-                if (!unlocked) {
+                if (!isUnlocked) {
                     Text(
-                        "يُفتح عند " + weapon.unlockKills + " قتلة",
+                        "يُفتح عند " + weapon.unlockPoints + " نقطة",
                         color = CrimsonAlert,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -294,7 +297,7 @@ private fun WeaponListItem(
             }
             if (isEquipped) {
                 Icon(Icons.Default.CheckCircle, contentDescription = "مجهّز", tint = ElectricCyan)
-            } else if (!unlocked) {
+            } else if (!isUnlocked) {
                 Icon(Icons.Default.Lock, contentDescription = "مقفل", tint = TextSecondary)
             }
         }
@@ -309,7 +312,7 @@ private fun StatRow(label: String, value: Int) {
     ) {
         Text(label, color = TextSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(110.dp))
         LinearProgressIndicator(
-            progress = { value / 100f },
+            progress = { value.coerceIn(0, 100) / 100f },
             modifier = Modifier.weight(1f).height(8.dp),
             color = ElectricCyan,
             trackColor = Color.White.copy(alpha = 0.12f)
@@ -322,33 +325,72 @@ private fun StatRow(label: String, value: Int) {
 @Composable
 private fun GunsmithPanel(
     loadout: GunsmithLoadout,
-    totalKills: Int,
+    playerTotalPoints: Long,
     onLoadoutChange: (GunsmithLoadout) -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        items(AttachmentSlot.values().toList(), key = { it.name }) { slot ->
-            Column {
-                Text(slot.labelAr, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(8.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(AttachmentCatalog.forSlot(slot), key = { it.id }) { attachment ->
-                        val unlocked = totalKills >= attachment.unlockKills
-                        FilterChip(
-                            selected = loadout.selectedFor(slot) == attachment.id,
-                            enabled = unlocked,
-                            onClick = { onLoadoutChange(loadout.withSelection(slot, attachment.id)) },
-                            label = {
-                                Text(
-                                    if (unlocked) attachment.nameAr
-                                    else attachment.nameAr + " 🔒" + attachment.unlockKills
-                                )
-                            },
-                            modifier = Modifier.testTag("attachment_" + attachment.id)
-                        )
-                    }
+        item {
+            AttachmentSection("المظهر") {
+                items(WeaponSkin.values().toList(), key = { it.id }) { skin ->
+                    val unlocked = playerTotalPoints >= skin.requiredPoints.toLong()
+                    FilterChip(
+                        selected = loadout.skin == skin,
+                        enabled = unlocked,
+                        onClick = { onLoadoutChange(loadout.copy(skin = skin)) },
+                        label = { Text(if (unlocked) skin.arabicLabel else skin.arabicLabel + " 🔒" + skin.requiredPoints) },
+                        modifier = Modifier.testTag("skin_" + skin.id)
+                    )
                 }
             }
         }
+        item {
+            AttachmentSection("المنظار") {
+                items(OpticAttachment.values().toList(), key = { it.id }) { optic ->
+                    FilterChip(
+                        selected = loadout.optic == optic,
+                        onClick = { onLoadoutChange(loadout.copy(optic = optic)) },
+                        label = { Text(optic.arabicLabel) },
+                        modifier = Modifier.testTag("optic_" + optic.id)
+                    )
+                }
+            }
+        }
+        item {
+            AttachmentSection("السبطانة") {
+                items(BarrelAttachment.values().toList(), key = { it.id }) { barrel ->
+                    FilterChip(
+                        selected = loadout.barrel == barrel,
+                        onClick = { onLoadoutChange(loadout.copy(barrel = barrel)) },
+                        label = { Text(barrel.arabicLabel) },
+                        modifier = Modifier.testTag("barrel_" + barrel.id)
+                    )
+                }
+            }
+        }
+        item {
+            AttachmentSection("الليزر") {
+                items(LaserAttachment.values().toList(), key = { it.id }) { laser ->
+                    FilterChip(
+                        selected = loadout.laser == laser,
+                        onClick = { onLoadoutChange(loadout.copy(laser = laser)) },
+                        label = { Text(laser.arabicLabel) },
+                        modifier = Modifier.testTag("laser_" + laser.id)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttachmentSection(
+    title: String,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
+) {
+    Column {
+        Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(8.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
