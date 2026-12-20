@@ -64,9 +64,6 @@ data class WeaponSpec(
     val accentColor: Color,
     val muzzleColor: Color,
     val unlockPoints: Int = 0
-    WeaponSpec("aurora_pulse", "Aurora Pulse", "Original energy carbine with a bright exact-crosshair tracer.", 34, 650, 28, 0.12f, Color(0xFF69F0AE), 2400, "Energy"),
-    WeaponSpec("dune_viper", "Dune Viper", "Original precision rifle for long sight lines.", 72, 1100, 8, 0.30f, Color(0xFFFFD54F), 3600, "Precision"),
-    WeaponSpec("harbor_wave", "Harbor Wave", "Original close-range scatter blaster.", 18, 520, 18, 0.08f, Color(0xFF40C4FF), 1900, "Scatter"),
 
 )
 
@@ -325,7 +322,11 @@ object WeaponArsenal {
             accentColor = LegendViolet,
             muzzleColor = ElectricCyan,
             unlockPoints = 0
-        )
+        ),
+        WeaponSpec(id="aurora_pulse", name="Aurora Pulse", arabicName="Aurora Pulse", category=WeaponCategory.PLASMA, fireMode=FireMode.AUTO, silhouette=WeaponSilhouette.PLASMA_BLASTER, damage=34, headshotMultiplier=1.8f, fireRateMs=150L, magazineSize=28, reloadTimeMs=1500L, recoilKick=0.35f, spreadDeg=0.12f, adsZoom=1.4f, accuracyStat=97, mobilityStat=86, accentColor=Color(0xFF69F0AE), muzzleColor=Color(0xFF69F0AE), unlockPoints=2400),
+        WeaponSpec(id="dune_viper", name="Dune Viper", arabicName="Dune Viper", category=WeaponCategory.SNIPER, fireMode=FireMode.BOLT, silhouette=WeaponSilhouette.SNIPER_BOLT, damage=72, headshotMultiplier=2.4f, fireRateMs=1100L, magazineSize=8, reloadTimeMs=2200L, recoilKick=0.9f, spreadDeg=0.05f, adsZoom=3.2f, accuracyStat=99, mobilityStat=62, accentColor=Color(0xFFFFD54F), muzzleColor=Color(0xFFFFD54F), unlockPoints=3600),
+        WeaponSpec(id="harbor_wave", name="Harbor Wave", arabicName="Harbor Wave", category=WeaponCategory.SHOTGUN, fireMode=FireMode.PUMP, silhouette=WeaponSilhouette.SHOTGUN_TACTICAL, damage=18, headshotMultiplier=1.4f, fireRateMs=520L, magazineSize=18, reloadTimeMs=1900L, recoilKick=0.7f, spreadDeg=1.8f, adsZoom=1.15f, pellets=6, accuracyStat=78, mobilityStat=80, accentColor=Color(0xFF40C4FF), muzzleColor=Color(0xFF40C4FF), unlockPoints=1900)
+
     )
 
     fun byId(id: String): WeaponSpec =
