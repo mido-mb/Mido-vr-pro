@@ -69,7 +69,7 @@ fun ArmoryScreen(
 ) {
     var selectedCategory by remember { mutableStateOf<WeaponCategory?>(null) }
     var inspectedId by remember(equippedWeaponId) { mutableStateOf(equippedWeaponId) }
-    var showGunsmithTab by remember { mutableStateOf(false) }
+    var showGunsmithTab by remember { mutableStateOf(false) }; var savedWeaponId by remember { mutableStateOf<String?>(null) }
 
     var draftSkin by remember(currentLoadout.skin) { mutableStateOf(currentLoadout.skin) }
     var draftOptic by remember(currentLoadout.optic) { mutableStateOf(currentLoadout.optic) }
@@ -325,12 +325,10 @@ fun ArmoryScreen(
                                     contentColor = VoidNavy
                                 ),
                                 shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("equip_weapon_button")
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("equip_weapon_button")
                             ) {
                                 Text(
-                                    if (isEquipped) "مجهّز حالياً ✓" else "تجهيز هذا السلاح",
-                                    fontWeight = FontWeight.Bold
-                                )
+                                    if (isEquipped) "مجهّز حالياً ✓" else "تجهيز هذا السلاح", fontWeight = FontWeight.Bold) }; Button(onClick = { onEquipWeapon(inspectedBase.id); onSaveGunsmith(draftLoadout); savedWeaponId = inspectedBase.id }, colors = ButtonDefaults.buttonColors(containerColor = GoldRank, contentColor = VoidNavy), shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f).height(48.dp).testTag("save_weapon_button")) { Text(if (savedWeaponId == inspectedBase.id) "تم الحفظ ✓" else "💾 حفظ الاختيار", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
