@@ -170,8 +170,7 @@ class GameViewModel(
             )
             _isBusy.value = false
             result.onSuccess {
-                _statusMessage.value = "تم نشر التحديث بنجاح للجميع"
-                checkForUpdates(silent = true); viewModelScope.launch { while (true) { kotlinx.coroutines.delay(15 * 60 * 1000L); checkForUpdates(silent = true) } }
+                _statusMessage.value = "تم نشر التحديث بنجاح للجميع"; checkForUpdates(silent = true)
             }.onFailure {
                 _statusMessage.value = it.localizedMessage ?: "فشل نشر التحديث"
             }
