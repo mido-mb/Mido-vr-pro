@@ -442,7 +442,7 @@ fun DroneArenaScreen(
             return
         }
         lastShotAt = now
-        ammo -= 1
+        ammo = (ammo - 1).coerceAtLeast(0)
         recoilAmount = (recoilAmount + currentWeapon.recoilKick * 0.45f).coerceAtMost(1f)
         muzzleFlash = 1f
         tracerAlpha = 1f
@@ -518,7 +518,10 @@ fun DroneArenaScreen(
     LaunchedEffect(isAutoFiring, currentWeapon.id, isHealingLocked, isReloading, gameOver) {
         while (isAutoFiring && !isHealingLocked && !isReloading && !gameOver) {
             fireShot()
-            if (currentWeapon.fireMode == FireMode.SEMI) // nearest target wins (accurate aim)
+            if (currentWeapon.fireMode == FireMode.SEMI) break // semi-auto: one shot per press
+            // Always suspend between shots. Without this delay the AUTO loop
+            // spins on the main thread until the magazine is empty and the
+            // app freezes/crashes while firing all bullets.
             delay(currentWeapon.fireRateMs.coerceAtLeast(50L))
         }
     }
