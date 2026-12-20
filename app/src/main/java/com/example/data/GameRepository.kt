@@ -123,7 +123,7 @@ class GameRepository(
             db.collection("users").document(uid).update(
                 mapOf(
                     "displayName" to safeName,
-                    "selectedWeaponId" to selectedWeaponId.take(40),
+                    "selectedWeaponId" to selectedWeaponId.take(30),
                     "invertGyro" to invertGyro,
                     "sensitivity" to safeSens,
                     "soundEnabled" to soundEnabled,
@@ -135,7 +135,7 @@ class GameRepository(
                 currentProfile.copy(
                     userId = uid,
                     displayName = safeName,
-                    selectedWeaponId = selectedWeaponId.take(40)
+                    selectedWeaponId = selectedWeaponId.take(30)
                 )
             )
             Result.success(Unit)
@@ -152,7 +152,7 @@ class GameRepository(
         return try {
             val uid = requireUserId()
             path = "users/$uid"
-            val safeWeapon = weaponId.take(40)
+            val safeWeapon = weaponId.take(30)
             db.collection("users").document(uid).update(
                 mapOf(
                     "selectedWeaponId" to safeWeapon,
@@ -361,7 +361,7 @@ class GameRepository(
             "pvpKills" to profile.pvpKills,
             "pvpWins" to profile.pvpWins,
             "matchesPlayed" to profile.matchesPlayed,
-            "favoriteWeapon" to profile.selectedWeaponId.ifBlank { "mido_plasma_x1" }.take(40),
+            "favoriteWeapon" to profile.selectedWeaponId.ifBlank { "mido_plasma_x1" }.take(30),
             "publicEntry" to true,
             "updatedAt" to FieldValue.serverTimestamp()
         ).filterValues { it != null }
@@ -370,7 +370,7 @@ class GameRepository(
         db.collection("publicProfiles").document(uid).set(
             mapOf(
                 "userId" to uid,
-                "displayName" to profile.displayName.ifBlank { "Player" }.take(40),
+                "displayName" to profile.displayName.ifBlank { "Player" }.take(30),
                 "bodyIdSignature" to profile.bodyIdSignature.take(32),
                 "points" to profile.totalPoints,
                 "rankTier" to profile.rankTier,
@@ -638,7 +638,7 @@ class GameRepository(
                 "bodyPhotoBase64" to hideFaceInBodyPhoto(profile.bodyPhotoBase64, profile.bodyBounds),
                 "bodyIdSignature" to profile.bodyIdSignature.take(32),
                 "bodyBounds" to profile.bodyBounds.take(120),
-                "weaponId" to profile.selectedWeaponId.ifBlank { "mido_plasma_x1" }.take(40),
+                "weaponId" to profile.selectedWeaponId.ifBlank { "mido_plasma_x1" }.take(30),
                 "hp" to hp.coerceIn(0L, 100L),
                 "maxHp" to 100L,
                 "alive" to alive,
@@ -706,7 +706,7 @@ class GameRepository(
                     "attackerUid" to uid,
                     "attackerName" to sanitizeDisplayName(attackerName),
                     "targetUid" to targetUid,
-                    "weaponId" to weaponId.take(40),
+                    "weaponId" to weaponId.take(30),
                     "hitZone" to safeZone,
                     "damage" to damage.coerceIn(0L, 150L),
                     "createdAt" to FieldValue.serverTimestamp()
