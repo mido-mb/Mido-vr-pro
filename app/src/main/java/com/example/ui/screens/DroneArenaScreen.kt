@@ -201,8 +201,8 @@ fun DroneArenaScreen(
     var flashCooldownSec by remember { mutableIntStateOf(0) }
     var flashScreenAlpha by remember { mutableFloatStateOf(0f) }
     var shieldActiveMs by remember { mutableLongStateOf(0L) }
-    var shieldCooldownSec by remember { mutableIntStateOf(0) }; var shieldHp by remember { mutableIntStateOf(0) }
-    val isShieldActive = shieldActiveMs > 0L
+    var shieldCooldownSec by remember { mutableIntStateOf(0) }; var shieldHp by remember { mutableIntStateOf(0) }; var shieldVisualAlpha by remember { mutableFloatStateOf(0f) }
+    val isShieldActive = shieldActiveMs > 0L && shieldHp > 0
 
     // Weapon state (locked to AWP in SNIPER_ONLY mode)
     val effectiveInitialId = if (gameMode == DroneGameMode.SNIPER_ONLY) "awp_arctic" else initialWeaponId
@@ -313,7 +313,7 @@ fun DroneArenaScreen(
             if (damageDirAlpha > 0f) damageDirAlpha = (damageDirAlpha - 0.06f).coerceAtLeast(0f)
             if (flashScreenAlpha > 0f) flashScreenAlpha = (flashScreenAlpha - 0.12f).coerceAtLeast(0f)
             if (shakeIntensity > 0f) shakeIntensity = (shakeIntensity - 2.2f).coerceAtLeast(0f)
-            if (shieldActiveMs > 0L) shieldActiveMs = (shieldActiveMs - dt).coerceAtLeast(0L)
+            if (shieldActiveMs > 0L) { shieldActiveMs = (shieldActiveMs - dt).coerceAtLeast(0L); if (shieldActiveMs == 0L) shieldHp = 0 }; val shieldTargetAlpha = if (shieldActiveMs > 0L && shieldHp > 0) 1f else 0f; val shieldFadeStep = (dt / 350f).coerceIn(0f, 1f); shieldVisualAlpha = if (shieldVisualAlpha < shieldTargetAlpha) minOf(shieldTargetAlpha, shieldVisualAlpha + shieldFadeStep) else maxOf(shieldTargetAlpha, shieldVisualAlpha - shieldFadeStep)
 
             // Decay drone hit flash, stun timer, & incoming fire
             for (i in drones.indices) {
@@ -330,10 +330,10 @@ fun DroneArenaScreen(
                             "HEAVY" -> 9
                             else -> 5
                         }
-                        val absorbed = if (shieldActiveMs > 0L) minOf(shieldHp, rawDmg) else 0; if (absorbed > 0) { shieldHp -= absorbed; if (shieldHp <= 0) { shieldActiveMs = 0L; shieldHp = 0; soundFx.playDamageTaken() } }; val dmg = rawDmg - absorbed
+                        val absorbed = if (shieldActiveMs > 0L && shieldHp > 0) minOf(shieldHp, rawDmg) else 0; if (absorbed > 0) { shieldHp -= absorbed; if (shieldHp <= 0) { shieldActiveMs = 0L; shieldHp = 0; shieldVisualAlpha = 0f; soundFx.playDamageTaken() } }; val dmg = rawDmg - absorbed
                         playerHp = (playerHp - dmg).coerceAtLeast(0)
-                        damageFlash = if (isShieldActive) 0.35f else 0.85f
-                        shakeIntensity = if (isShieldActive) 4f else 12f
+                        if (shieldHp <= 0) shieldActiveMs = 0L; damageFlash = if (absorbed > 0) 0.35f else 0.85f
+                        shakeIntensity = if (absorbed > 0) 4f else 12f
                         val worldYaw = SpatialOrientationEngine.normalizeAngleDeg(wallAnchorYaw + d.relYawDeg)
                         val relYaw = SpatialOrientationEngine.shortestAngleDelta(orientation.yawDeg, worldYaw)
                         damageDirDeg = relYaw - 90f
@@ -560,7 +560,7 @@ fun DroneArenaScreen(
             .background(VoidNavy)
             .offset { IntOffset(shakeX, shakeY) }
             .then(
-                if (isShieldActive) Modifier.border(4.dp, ElectricCyan.copy(alpha = 0.72f))
+                if (shieldVisualAlpha > 0.01f) Modifier.border(4.dp, ElectricCyan.copy(alpha = 0.72f * shieldVisualAlpha))
                 else Modifier
             )
             .pointerInput(Unit) {
@@ -730,11 +730,11 @@ fun DroneArenaScreen(
         }
 
         // Energy shield inner glow overlay
-        if (isShieldActive && !gameOver) {
+        if (shieldVisualAlpha > 0.01f && !gameOver) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(ElectricCyan.copy(alpha = 0.08f))
+                    .background(Brush.radialGradient(listOf(Color.Transparent, ElectricCyan.copy(alpha = 0.22f * shieldVisualAlpha))))
             )
         }
 
@@ -797,7 +797,7 @@ fun DroneArenaScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                if (isShieldActive) "SHIELD $shieldHp+HP" else "HP",
+                                if (isShieldActive) "SHIELD $shieldHp (${(shieldActiveMs / 1000L) + 1}s)" else "HP",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isShieldActive) ElectricCyan else TextSecondary
                             )
@@ -961,7 +961,7 @@ fun DroneArenaScreen(
                         playerHp = 100
                         flashCooldownSec = 0
                         shieldCooldownSec = 0
-                        shieldActiveMs = 0L; shieldHp = 0
+                        shieldActiveMs = 0L; shieldHp = 0; shieldVisualAlpha = 0f
                         killFeed.clear()
                         spawnWave(1)
                         wallScanned = true
@@ -1319,7 +1319,7 @@ fun DroneArenaScreen(
                                     healRemainingSec = 0
                                     flashCooldownSec = 0
                                     shieldCooldownSec = 0
-                                    shieldActiveMs = 0L; shieldHp = 0
+                                    shieldActiveMs = 0L; shieldHp = 0; shieldVisualAlpha = 0f
                                     killFeed.clear()
                                     gameOver = false
                                     spawnWave(1)
