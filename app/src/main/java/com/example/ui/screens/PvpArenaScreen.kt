@@ -115,7 +115,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import com.example.data.hideFaceInBodyPhoto
-import com.example.data.bodySignature
+import com.example.data.bodySignature; import com.example.data.bodySignatureSimilarity; import com.example.face.FaceIdentity; import androidx.camera.core.ImageAnalysis; import com.google.mlkit.vision.common.InputImage; import com.google.mlkit.vision.face.FaceDetection; import com.google.mlkit.vision.face.FaceDetectorOptions; import java.util.concurrent.Executors; import android.util.Base64; import java.io.ByteArrayOutputStream; import android.graphics.Bitmap
 
 @Composable
 fun PvpArenaScreen(
@@ -149,9 +149,9 @@ fun PvpArenaScreen(
     onFinishMatch: (winnerUid: String, winnerName: String) -> Unit,
     onRecordOutcome: (kills: Long, deaths: Long, won: Boolean) -> Unit,
     onRematch: () -> Unit = {},
-    onLeave: () -> Unit
+    onFaceTemplateUpdated: (String) -> Unit = {}, onLeave: () -> Unit
 ) {
-    BackHandler { onLeave() }
+    BackHandler { onLeave() }; var identifiedUid by remember { mutableStateOf<String?>(null) }; var identifiedConfidence by remember { mutableFloatStateOf(0f) }; var latestPeerStates by remember { mutableStateOf(peerStates) }; LaunchedEffect(peerStates) { latestPeerStates = peerStates }; val faceVotes = remember { mutableListOf<String>() }; val localFaceTemplates = remember { mutableMapOf<String, String>() }; var lastFaceMatchAt by remember { mutableStateOf(0L) }; var lastFaceAnalyzeAt by remember { mutableStateOf(0L) }; var lastBodySigAt by remember { mutableStateOf(0L) }; var liveBodySig by remember { mutableStateOf("") }; var selfTemplateUpdated by remember { mutableStateOf(false) }; val faceDetector = remember { FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE).setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL).setContourMode(FaceDetectorOptions.CONTOUR_MODE_ALL).setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL).setMinFaceSize(0.12f).build()) }; val faceExecutor = remember { Executors.newSingleThreadExecutor() }; DisposableEffect(faceDetector) { onDispose { faceDetector.close(); faceExecutor.shutdown() } }; val faceAnalysis = remember { ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build().also { useCase -> useCase.setAnalyzer(faceExecutor) { proxy -> val now = System.currentTimeMillis(); val media = proxy.image; if (media == null || now - lastFaceAnalyzeAt < 180L) { proxy.close() } else { lastFaceAnalyzeAt = now; if (now - lastBodySigAt > 1200L) { lastBodySigAt = now; try { val bmp = proxy.toBitmap(); val scaled = Bitmap.createScaledBitmap(bmp, 160, (160f * bmp.height / bmp.width.coerceAtLeast(1)).toInt().coerceAtLeast(1), true); val out = ByteArrayOutputStream(); scaled.compress(Bitmap.CompressFormat.JPEG, 50, out); liveBodySig = bodySignature(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)) } catch (_: Exception) { } }; val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees); faceDetector.process(input).addOnSuccessListener { faces -> val candidates = latestPeerStates.filter { it.key != myUid && it.value.alive && (localFaceTemplates[it.key] ?: it.value.faceTemplate).isNotBlank() }.mapValues { localFaceTemplates[it.key] ?: it.value.faceTemplate }; val bodyBoost = if (liveBodySig.isBlank()) emptyMap() else candidates.keys.associateWith { bodySignatureSimilarity(liveBodySig, latestPeerStates[it]?.bodyIdSignature ?: "").toFloat() }; val best = faces.mapNotNull { face -> FaceIdentity.template(face)?.let { t -> FaceIdentity.identify(t, candidates, bodyBoost)?.let { m -> m to t } } }.maxByOrNull { it.first.confidence }; if (best != null) { faceVotes.add(best.first.uid); while (faceVotes.size > 5) faceVotes.removeAt(0); if (faceVotes.count { it == best.first.uid } >= 3) { identifiedUid = best.first.uid; identifiedConfidence = best.first.confidence; lastFaceMatchAt = System.currentTimeMillis(); if (best.first.confidence >= 0.78f) { candidates[best.first.uid]?.let { localFaceTemplates[best.first.uid] = FaceIdentity.blend(it, best.second, 0.05f) } } }; val myTemplate = latestPeerStates[myUid]?.faceTemplate ?: ""; if (!selfTemplateUpdated && myTemplate.isNotBlank()) { val selfMatch = FaceIdentity.identify(best.second, mapOf(myUid to myTemplate)); if (selfMatch != null && selfMatch.distance < 0.05f && selfMatch.confidence > 0.70f) { selfTemplateUpdated = true; onFaceTemplateUpdated(FaceIdentity.blend(myTemplate, best.second, 0.05f)) } } } else { faceVotes.add(""); while (faceVotes.size > 5) faceVotes.removeAt(0); if (System.currentTimeMillis() - lastFaceMatchAt > 2500L) identifiedUid = null } }.addOnCompleteListener { proxy.close() } } } } }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -180,6 +180,7 @@ fun PvpArenaScreen(
     var kills by remember { mutableLongStateOf(0L) }
     var deaths by remember { mutableLongStateOf(0L) }
     var matchScore by remember { mutableLongStateOf(0L) }
+    var matchPoints by remember { mutableLongStateOf(0L) } // top scoreboard: +1 per kill
     var outcomeRecorded by remember { mutableStateOf(false) }
     var damageFlash by remember { mutableFloatStateOf(0f) }
     var damageDirDeg by remember { mutableFloatStateOf(0f) }
@@ -189,21 +190,21 @@ fun PvpArenaScreen(
 
     // Tactical Gadgets: Flashbang & Energy Shield
     var flashCooldownSec by remember { mutableIntStateOf(0) }
-    var blindOverlayAlpha by remember { mutableFloatStateOf(0f) }
+    var blindOverlayAlpha by remember { mutableFloatStateOf(0f) }; var flashBlindStartedAtMs by remember { mutableLongStateOf(0L) }
     var sendFlashPulseAlpha by remember { mutableFloatStateOf(0f) }
     var shieldActiveMs by remember { mutableLongStateOf(0L) }
-    var shieldCooldownSec by remember { mutableIntStateOf(0) }
-    val isShieldActive = shieldActiveMs > 0L
+    var shieldCooldownSec by remember { mutableIntStateOf(0) }; var shieldHp by remember { mutableIntStateOf(0) }; var shieldVisualAlpha by remember { mutableFloatStateOf(0f) }
+    val isShieldActive = shieldActiveMs > 0L && shieldHp > 0
 
     // Quick Tactical Emotes
     var showEmoteBar by remember { mutableStateOf(false) }
     var myQuickEmote by remember { mutableStateOf("") }
-    var myEmoteAtMs by remember { mutableLongStateOf(0L) }
+    var myEmoteAtMs by remember { mutableStateOf(0L) }
     var lastSeenEmoteTimestamps by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
 
     // Strict 7-second healing fire lock
     var healRemainingSec by remember { mutableIntStateOf(0) }
-    var healEndsAtMs by remember { mutableLongStateOf(0L) }
+    var healEndsAtMs by remember { mutableStateOf(0L) }
     val isHealingLocked = healRemainingSec > 0
 
     // Weapon state with Gunsmith Loadout applied
@@ -213,7 +214,7 @@ fun PvpArenaScreen(
     var isReloading by remember { mutableStateOf(false) }
     var isAds by remember { mutableStateOf(false) }
     var isAutoFiring by remember { mutableStateOf(false) }
-    var lastShotAt by remember { mutableLongStateOf(0L) }
+    var lastShotAt by remember { mutableStateOf(0L) }
     var recoilAmount by remember { mutableFloatStateOf(0f) }
     var muzzleFlash by remember { mutableFloatStateOf(0f) }
     var tracerAlpha by remember { mutableFloatStateOf(0f) }
@@ -264,17 +265,17 @@ fun PvpArenaScreen(
                     }
 
                     if (hit.hitZone == "FLASH") {
-                        blindOverlayAlpha = 1f
+                        flashBlindStartedAtMs = System.currentTimeMillis(); blindOverlayAlpha = flashBlindAlpha(0L)
                         shakeIntensity = 10f
                         lastAttackerLabel = "⚡ ${hit.attackerName} أعمى رؤيتك!"
                         soundFx.playFlashbang()
                     } else {
                         val rawDmg = hit.damage.toInt()
-                        val effectiveDmg = if (isShieldActive) (rawDmg * 0.35f).roundToInt().coerceAtLeast(1) else rawDmg
+                        val shieldUp = shieldActiveMs > 0L && shieldHp > 0; val absorbed = if (shieldUp) minOf(shieldHp, rawDmg) else 0; if (absorbed > 0) { shieldHp -= absorbed; if (shieldHp <= 0) { shieldHp = 0; shieldActiveMs = 0L } }; val effectiveDmg = rawDmg - absorbed
                         myHp = (myHp - effectiveDmg).coerceAtLeast(0)
-                        damageFlash = if (isShieldActive) 0.45f else 1f
-                        shakeIntensity = if (isShieldActive) 5f else 13f
-                        lastAttackerLabel = if (isShieldActive) {
+                        damageFlash = if (absorbed > 0) 0.45f else 1f
+                        shakeIntensity = if (absorbed > 0) 5f else 13f
+                        lastAttackerLabel = if (absorbed > 0) {
                             "${hit.attackerName} -$effectiveDmg (درع)"
                         } else {
                             "${hit.attackerName} -$effectiveDmg"
@@ -283,7 +284,7 @@ fun PvpArenaScreen(
                         if (myHp <= 0) {
                             alive = false
                             deaths += 1L
-                            respawnSec = 3
+                            respawnSec = 3; shieldActiveMs = 0L; shieldHp = 0
                             healRemainingSec = 0
                             healEndsAtMs = 0L
                             killFeed.add(
@@ -363,8 +364,8 @@ fun PvpArenaScreen(
                 orientation.pitchDeg.toDouble(),
                 kills,
                 deaths,
-                matchScore,
-                isShieldActive,
+                matchPoints,
+                (shieldActiveMs > 0L && shieldHp > 0),
                 myQuickEmote,
                 myEmoteAtMs
             )
@@ -387,9 +388,9 @@ fun PvpArenaScreen(
             if (damageFlash > 0f) damageFlash = (damageFlash - 0.10f).coerceAtLeast(0f)
             if (damageDirAlpha > 0f) damageDirAlpha = (damageDirAlpha - 0.06f).coerceAtLeast(0f)
             if (sendFlashPulseAlpha > 0f) sendFlashPulseAlpha = (sendFlashPulseAlpha - 0.12f).coerceAtLeast(0f)
-            if (blindOverlayAlpha > 0f) blindOverlayAlpha = (blindOverlayAlpha - 0.017f).coerceAtLeast(0f) // ~3s fade
+            if (blindOverlayAlpha > 0f) blindOverlayAlpha = flashBlindAlpha(System.currentTimeMillis() - flashBlindStartedAtMs) // exactly 3s, see FlashBlind.kt
             if (shakeIntensity > 0f) shakeIntensity = (shakeIntensity - 2.2f).coerceAtLeast(0f)
-            if (shieldActiveMs > 0L) shieldActiveMs = (shieldActiveMs - dt).coerceAtLeast(0L)
+            if (shieldActiveMs > 0L) { shieldActiveMs = (shieldActiveMs - dt).coerceAtLeast(0L); if (shieldActiveMs == 0L) shieldHp = 0 }; val shieldTargetAlpha = if (shieldActiveMs > 0L && shieldHp > 0) 1f else 0f; val shieldFadeStep = (dt / 350f).coerceIn(0f, 1f); shieldVisualAlpha = if (shieldVisualAlpha < shieldTargetAlpha) minOf(shieldTargetAlpha, shieldVisualAlpha + shieldFadeStep) else maxOf(shieldTargetAlpha, shieldVisualAlpha - shieldFadeStep)
         }
     }
 
@@ -440,8 +441,8 @@ fun PvpArenaScreen(
     }
 
     fun triggerShield() {
-        if (!alive || shieldCooldownSec > 0 || isShieldActive) return
-        shieldActiveMs = 4500L
+        if (!alive || shieldCooldownSec > 0 || isShieldActive || room.status != RoomStatus.PLAYING.name) return
+        shieldActiveMs = 4500L; shieldHp = 60
         shieldCooldownSec = 18
         soundFx.playShieldActivate()
         onSyncTelemetry(
@@ -453,7 +454,7 @@ fun PvpArenaScreen(
             orientation.pitchDeg.toDouble(),
             kills,
             deaths,
-            matchScore,
+            matchPoints,
             true,
             myQuickEmote,
             myEmoteAtMs
@@ -475,8 +476,8 @@ fun PvpArenaScreen(
             orientation.pitchDeg.toDouble(),
             kills,
             deaths,
-            matchScore,
-            isShieldActive,
+            matchPoints,
+            (shieldActiveMs > 0L && shieldHp > 0),
             text,
             now
         )
@@ -513,9 +514,10 @@ fun PvpArenaScreen(
                 showHeadshotBanner = true
                 soundFx.playHeadshotKill()
             }
-            val estDmg = if (peer.shieldActive) (rawDmg * 0.35f).roundToInt() else rawDmg
+            val estDmg = if (peer.shieldActive) (rawDmg - 60).coerceAtLeast(0) else rawDmg
             if (peer.hp - estDmg <= 0) {
-                kills += 1L
+                kills += 1
+                                            matchPoints += 1L
                 matchScore += 100L
                 killFeed.add(
                     KillFeedEntry(
@@ -578,7 +580,7 @@ fun PvpArenaScreen(
             .background(VoidNavy)
             .offset { IntOffset(shakeX, shakeY) }
             .then(
-                if (isShieldActive) Modifier.border(4.dp, ElectricCyan.copy(alpha = 0.72f))
+                if (shieldVisualAlpha > 0.01f) Modifier.border(4.dp, ElectricCyan.copy(alpha = 0.72f * shieldVisualAlpha))
                 else Modifier
             )
             .pointerInput(Unit) {
@@ -592,7 +594,7 @@ fun PvpArenaScreen(
             }
     ) {
         if (hasCamera) {
-            LiveCameraBackground(modifier = Modifier.fillMaxSize())
+            LiveCameraBackground(modifier = Modifier.fillMaxSize(), imageAnalysis = faceAnalysis)
         } else {
             CameraPermissionGateBanner(onRequestPermission = requestCamera)
         }
@@ -616,7 +618,7 @@ fun PvpArenaScreen(
 
                     OpponentBodyCard(
                         peer = peer,
-                        isLocked = lockedTarget?.first?.userId == peer.userId,
+                        isLocked = lockedTarget?.first?.userId == peer.userId, isIdentified = identifiedUid == peer.userId,
                         modifier = Modifier
                             .offset {
                                 IntOffset(
@@ -687,11 +689,11 @@ fun PvpArenaScreen(
             )
         }
 
-        if (isShieldActive) {
+        if (shieldVisualAlpha > 0.01f) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(ElectricCyan.copy(alpha = 0.08f))
+                    .background(Brush.radialGradient(listOf(Color.Transparent, ElectricCyan.copy(alpha = 0.22f * shieldVisualAlpha))))
             )
         }
 
@@ -704,11 +706,11 @@ fun PvpArenaScreen(
         }
 
         // Blinded by opponent's Flashbang (~3s smooth fade)
-        if (blindOverlayAlpha > 0.02f) {
+        if (blindOverlayAlpha > 0f) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.White.copy(alpha = blindOverlayAlpha.coerceIn(0f, 0.96f)))
+                    .background(Color.White.copy(alpha = blindOverlayAlpha.coerceIn(0f, 1f)))
             )
         }
 
@@ -748,7 +750,7 @@ fun PvpArenaScreen(
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).width(130.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
-                                if (isShieldActive) "SHIELD+HP" else "HP",
+                                if (isShieldActive) "SHIELD $shieldHp (${(shieldActiveMs / 1000L) + 1}s)" else "HP",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isShieldActive) ElectricCyan else TextSecondary
                             )
@@ -762,7 +764,7 @@ fun PvpArenaScreen(
                             progress = { myHp / 100f },
                             color = if (isHealingLocked) EmeraldHeal else if (myHp <= 30) CrimsonAlert else ElectricCyan,
                             trackColor = VoidNavy,
-                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))
+                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))); if (isShieldActive) LinearProgressIndicator(progress = { shieldHp / 60f }, color = ElectricCyan, trackColor = VoidNavy, modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))
                         )
                     }
                 }
@@ -789,6 +791,14 @@ fun PvpArenaScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("وفيات", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                         Text("$deaths", style = MaterialTheme.typography.labelMedium, color = CrimsonAlert)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("النقاط", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            room.memberUids.map { uid -> peerStates[uid] ?: RoomPlayerState(userId = uid, displayName = if (uid == myUid) "أنت" else "خصم") }
+                                .sortedByDescending { if (it.userId == myUid) matchPoints else it.score }
+                                .forEach { player ->
+                                    Text("${player.displayName}: ${if (player.userId == myUid) matchPoints else player.score}", style = MaterialTheme.typography.labelSmall, color = if (player.userId == myUid) ElectricCyan else Color.White)
+                                }
                     }
                 }
             }
@@ -810,7 +820,7 @@ fun PvpArenaScreen(
             )
         }
 
-        lastAttackerLabel?.let { lbl ->
+        val identifiedState = identifiedUid?.let { peerStates[it] }; if (identifiedState != null) { Surface(modifier = Modifier.align(Alignment.TopCenter).padding(top = 108.dp), shape = RoundedCornerShape(12.dp), color = Color(0xCC0B2A1A), border = BorderStroke(1.dp, Color(0xFF35E0A1))) { Text("🎯 تم التعرف: ${identifiedState.displayName} • HP ${identifiedState.hp.coerceAtLeast(0)} • ${(identifiedConfidence * 100).roundToInt()}%", modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) } }; lastAttackerLabel?.let { lbl ->
             Surface(
                 color = CrimsonAlert.copy(alpha = 0.85f),
                 shape = RoundedCornerShape(12.dp),
@@ -1147,7 +1157,7 @@ fun PvpArenaScreen(
 @Composable
 private fun OpponentBodyCard(
     peer: RoomPlayerState,
-    isLocked: Boolean,
+    isLocked: Boolean, isIdentified: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val bodyBmp = remember(peer.bodyPhotoBase64) { ImageUtils.decodeBase64ToImageBitmap(peer.bodyPhotoBase64) }
@@ -1185,7 +1195,7 @@ private fun OpponentBodyCard(
             border = BorderStroke(1.dp, frameColor)
         ) {
             Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(peer.displayName, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+                Text(if (isIdentified) "🎯 " + peer.displayName else peer.displayName, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
                 LinearProgressIndicator(
                     progress = { hpFrac },
                     color = if (peer.healingActive) EmeraldHeal else CrimsonAlert,

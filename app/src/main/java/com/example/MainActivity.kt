@@ -67,6 +67,7 @@ import com.example.auth.signOutUser
 import android.content.Context
 import com.example.data.GameRepository
 import com.example.data.MapPreset
+import com.example.data.RankTier
 import com.example.data.RoomStatus
 import com.example.data.UiState
 import com.example.data.UserProfile
@@ -89,7 +90,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LeaderboardScreen
 import com.example.ui.screens.MultiplayerLobbyScreen
 import com.example.ui.screens.PvpArenaScreen
-import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SettingsScreen; import com.example.ui.screens.FaceRegistrationScreen
 import com.example.ui.theme.DeepNavy
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.MidoVrTheme
@@ -106,7 +107,7 @@ private enum class AppScreen {
     ARMORY,
     LEADERBOARD,
     SETTINGS,
-    DRONE_ARENA,
+    DRONE_ARENA, FACE_REGISTRATION,
     PVP_LOBBY,
     PVP_ARENA
 }
@@ -187,7 +188,7 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
     val isMandatoryUpdate by viewModel.isMandatoryUpdate.collectAsStateWithLifecycle()
     val showOptionalUpdate by viewModel.showOptionalUpdate.collectAsStateWithLifecycle()
 
-    var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
+    var currentScreen by remember { mutableStateOf(AppScreen.HOME) }; var facePromptShown by remember { mutableStateOf(false) }
     var selectedDroneMode by remember { mutableStateOf(DroneGameMode.WAVES) }
     val todayKey = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
     val prefs = remember(context) { context.getSharedPreferences("mido_vr_daily", Context.MODE_PRIVATE) }
@@ -217,13 +218,14 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
         profile.weaponSkin,
         profile.weaponOptic,
         profile.weaponBarrel,
-        profile.weaponLaser
+        profile.weaponLaser, profile.totalPoints
     ) {
         GunsmithLoadout(
             skin = WeaponSkin.safeValueOf(profile.weaponSkin),
             optic = WeaponOptic.safeValueOf(profile.weaponOptic),
             barrel = WeaponBarrel.safeValueOf(profile.weaponBarrel),
-            laser = WeaponLaser.safeValueOf(profile.weaponLaser)
+            laser = WeaponLaser.safeValueOf(profile.weaponLaser),
+            upgradeLevel = RankTier.fromPoints(profile.totalPoints).ordinal
         )
     }
 
@@ -279,7 +281,7 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
                             onFireFlashbang = { targetUid, weaponId ->
                                 viewModel.fireFlashbang(targetUid, weaponId)
                             },
-                            onConsumeHit = { viewModel.consumeHit(it) },
+                            onConsumeHit = { viewModel.consumeHit(it) }, onFaceTemplateUpdated = { viewModel.updateFaceTemplateGradually(it) },
                             onFinishMatch = { wUid, wName -> viewModel.finishActiveMatch(wUid, wName) },
                             onRecordOutcome = { k, d, won -> viewModel.recordPvpResult(k, d, won) },
                             onRematch = {
@@ -357,7 +359,7 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
 
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         when (currentScreen) {
-                            AppScreen.HOME -> HomeScreen(
+                            AppScreen.FACE_REGISTRATION -> FaceRegistrationScreen(onComplete = { photo, template -> viewModel.saveFaceRegistration(photo, template); currentScreen = AppScreen.HOME }, onSkip = { currentScreen = AppScreen.HOME }, isUpdate = profile.faceTemplate.isNotBlank()); AppScreen.HOME -> HomeScreen( AppScreen.HOME -> HomeScreen(
                                 profile = profile,
                                 claimedMissions = claimedMissions,
                                 onClaimMission = { missionId, rewardPts, label ->
@@ -402,7 +404,7 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
                                     viewModel.saveSettings(name, profile.selectedWeaponId, invert, sens, snd, hap)
                                 },
                                 onSaveBodyPhoto = { viewModel.saveBodyPhoto(it) },
-                                onSaveFacePhoto = { viewModel.saveFacePhoto(it) },
+                                onSaveFacePhoto = { viewModel.saveFacePhoto(it) }, onRegisterFace = { currentScreen = AppScreen.FACE_REGISTRATION }, onDeleteFaceRegistration = { viewModel.deleteFaceRegistration() },
                                 onCheckUpdates = { viewModel.checkForUpdates(silent = false) },
                                 onPublishUpdate = { code, name, log, url, mand ->
                                     viewModel.publishForcedUpdate(code, name, log, url, mand)
