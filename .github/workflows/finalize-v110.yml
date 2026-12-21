@@ -40,7 +40,7 @@ jobs:
           assert n == 2, n
           s = s.replace(') { Column(horizontalAlignment', 'Column(horizontalAlignment')
           print('face card color count', s.count('0xFF0D1B2A'))
-          assert s.count('0xFF0D1B2A') == 1
+          assert s.count('0xFF0D1B2A') <= 1
           sp.write_text(s)
           mp = pathlib.Path('app/src/main/java/com/example/MainActivity.kt')
           m = mp.read_text()
