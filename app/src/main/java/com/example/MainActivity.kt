@@ -106,7 +106,7 @@ private enum class AppScreen {
     ARMORY,
     LEADERBOARD,
     SETTINGS,
-    DRONE_ARENA,
+    DRONE_ARENA, FACE_REGISTRATION,
     PVP_LOBBY,
     PVP_ARENA
 }
@@ -357,7 +357,7 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
 
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         when (currentScreen) {
-                            AppScreen.HOME -> HomeScreen(
+                            AppScreen.FACE_REGISTRATION -> FaceRegistrationScreen(onComplete = { photo, template -> viewModel.saveFaceRegistration(photo, template); currentScreen = AppScreen.HOME }, onSkip = { currentScreen = AppScreen.HOME }, isUpdate = profile.faceTemplate.isNotBlank()) AppScreen.HOME -> HomeScreen(
                                 profile = profile,
                                 claimedMissions = claimedMissions,
                                 onClaimMission = { missionId, rewardPts, label ->
@@ -402,7 +402,7 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
                                     viewModel.saveSettings(name, profile.selectedWeaponId, invert, sens, snd, hap)
                                 },
                                 onSaveBodyPhoto = { viewModel.saveBodyPhoto(it) },
-                                onSaveFacePhoto = { viewModel.saveFacePhoto(it) },
+                                onSaveFacePhoto = { viewModel.saveFacePhoto(it) }, onRegisterFace = { currentScreen = AppScreen.FACE_REGISTRATION }, onDeleteFaceRegistration = { viewModel.deleteFaceRegistration() },
                                 onCheckUpdates = { viewModel.checkForUpdates(silent = false) },
                                 onPublishUpdate = { code, name, log, url, mand ->
                                     viewModel.publishForcedUpdate(code, name, log, url, mand)
