@@ -708,7 +708,7 @@ fun PvpArenaScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.White.copy(alpha = blindOverlayAlpha.coerceIn(0f, 0.96f)))
+                    .background(Color.White.copy(alpha = blindOverlayAlpha.coerceIn(0f, 1f)))
             )
         }
 
