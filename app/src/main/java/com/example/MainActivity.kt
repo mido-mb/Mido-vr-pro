@@ -357,7 +357,7 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
 
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         when (currentScreen) {
-                            AppScreen.FACE_REGISTRATION -> FaceRegistrationScreen(onComplete = { photo, template -> viewModel.saveFaceRegistration(photo, template); currentScreen = AppScreen.HOME }, onSkip = { currentScreen = AppScreen.HOME }, isUpdate = profile.faceTemplate.isNotBlank()) AppScreen.HOME -> HomeScreen( AppScreen.HOME -> HomeScreen(
+                            AppScreen.FACE_REGISTRATION -> FaceRegistrationScreen(onComplete = { photo, template -> viewModel.saveFaceRegistration(photo, template); currentScreen = AppScreen.HOME }, onSkip = { currentScreen = AppScreen.HOME }, isUpdate = profile.faceTemplate.isNotBlank()); AppScreen.HOME -> HomeScreen( AppScreen.HOME -> HomeScreen(
                                 profile = profile,
                                 claimedMissions = claimedMissions,
                                 onClaimMission = { missionId, rewardPts, label ->
