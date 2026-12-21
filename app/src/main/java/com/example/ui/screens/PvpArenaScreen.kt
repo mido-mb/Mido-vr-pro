@@ -180,6 +180,7 @@ fun PvpArenaScreen(
     var kills by remember { mutableLongStateOf(0L) }
     var deaths by remember { mutableLongStateOf(0L) }
     var matchScore by remember { mutableLongStateOf(0L) }
+    var matchPoints by remember { mutableLongStateOf(0L) } // top scoreboard: +1 per kill
     var outcomeRecorded by remember { mutableStateOf(false) }
     var damageFlash by remember { mutableFloatStateOf(0f) }
     var damageDirDeg by remember { mutableFloatStateOf(0f) }
@@ -363,7 +364,7 @@ fun PvpArenaScreen(
                 orientation.pitchDeg.toDouble(),
                 kills,
                 deaths,
-                matchScore,
+                matchPoints,
                 (shieldActiveMs > 0L && shieldHp > 0),
                 myQuickEmote,
                 myEmoteAtMs
@@ -453,7 +454,7 @@ fun PvpArenaScreen(
             orientation.pitchDeg.toDouble(),
             kills,
             deaths,
-            matchScore,
+            matchPoints,
             true,
             myQuickEmote,
             myEmoteAtMs
@@ -475,7 +476,7 @@ fun PvpArenaScreen(
             orientation.pitchDeg.toDouble(),
             kills,
             deaths,
-            matchScore,
+            matchPoints,
             (shieldActiveMs > 0L && shieldHp > 0),
             text,
             now
@@ -515,7 +516,8 @@ fun PvpArenaScreen(
             }
             val estDmg = if (peer.shieldActive) (rawDmg - 60).coerceAtLeast(0) else rawDmg
             if (peer.hp - estDmg <= 0) {
-                kills += 1L
+                kills += 1
+                                            matchPoints += 1L
                 matchScore += 100L
                 killFeed.add(
                     KillFeedEntry(
@@ -789,6 +791,14 @@ fun PvpArenaScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("وفيات", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                         Text("$deaths", style = MaterialTheme.typography.labelMedium, color = CrimsonAlert)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("النقاط", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            room.memberUids.map { uid -> peerStates[uid] ?: RoomPlayerState(userId = uid, displayName = if (uid == myUid) "أنت" else "خصم") }
+                                .sortedByDescending { if (it.userId == myUid) matchPoints else it.score }
+                                .forEach { player ->
+                                    Text("${player.displayName}: ${if (player.userId == myUid) matchPoints else player.score}", style = MaterialTheme.typography.labelSmall, color = if (player.userId == myUid) ElectricCyan else Color.White)
+                                }
                     }
                 }
             }
