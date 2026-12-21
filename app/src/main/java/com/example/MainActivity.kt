@@ -67,6 +67,7 @@ import com.example.auth.signOutUser
 import android.content.Context
 import com.example.data.GameRepository
 import com.example.data.MapPreset
+import com.example.data.RankTier
 import com.example.data.RoomStatus
 import com.example.data.UiState
 import com.example.data.UserProfile
@@ -217,13 +218,14 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
         profile.weaponSkin,
         profile.weaponOptic,
         profile.weaponBarrel,
-        profile.weaponLaser
+        profile.weaponLaser, profile.totalPoints
     ) {
         GunsmithLoadout(
             skin = WeaponSkin.safeValueOf(profile.weaponSkin),
             optic = WeaponOptic.safeValueOf(profile.weaponOptic),
             barrel = WeaponBarrel.safeValueOf(profile.weaponBarrel),
-            laser = WeaponLaser.safeValueOf(profile.weaponLaser)
+            laser = WeaponLaser.safeValueOf(profile.weaponLaser),
+            upgradeLevel = RankTier.fromPoints(profile.totalPoints).ordinal
         )
     }
 
