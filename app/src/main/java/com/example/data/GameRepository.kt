@@ -238,7 +238,7 @@ class GameRepository(
         }
     }
 
-    suspend fun updateFacePhoto(base64: String, currentProfile: UserProfile): Result<Unit> {
+    suspend fun saveFaceRegistration(photoBase64: String, template: String): Result<Unit> { return try { val uid = requireUserId(); db.collection("users").document(uid).update(mapOf("facePhotoBase64" to photoBase64.take(220000), "faceTemplate" to template.take(12000), "faceRegisteredAt" to System.currentTimeMillis(), "updatedAt" to FieldValue.serverTimestamp())).await(); Result.success(Unit) } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) } } suspend fun deleteFaceRegistration(): Result<Unit> { return try { val uid = requireUserId(); db.collection("users").document(uid).update(mapOf("facePhotoBase64" to "", "faceTemplate" to "", "faceRegisteredAt" to 0L, "updatedAt" to FieldValue.serverTimestamp())).await(); Result.success(Unit) } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) } } suspend fun updateFaceTemplate(template: String): Result<Unit> { return try { val uid = requireUserId(); db.collection("users").document(uid).update(mapOf("faceTemplate" to template.take(12000), "updatedAt" to FieldValue.serverTimestamp())).await(); Result.success(Unit) } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) } } suspend fun updateFacePhoto(base64: String, currentProfile: UserProfile): Result<Unit> {
         var path = "users/unknown"
         return try {
             val uid = requireUserId()
