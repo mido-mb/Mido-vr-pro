@@ -311,5 +311,27 @@ service cloud.firestore {
         isValidAppVersionConfig(incoming());
       allow delete: if false;
     }
+    
+
+    // 5. Public leaderboard mirror (website): display name + score ONLY.
+    // The doc ID is the owner uid so rules can enforce owner-only writes
+    // without storing any uid, email or photo field inside the document.
+    match /publicLeaderboard/{playerId} {
+      allow get, list: if true;
+      allow create, update: if isSignedIn() &&
+        isValidId(playerId) &&
+        request.auth.uid == playerId &&
+        incoming().keys().hasAll(['displayName', 'totalPoints']) &&
+        incoming().keys().hasOnly(['displayName', 'totalPoints', 'updatedAt']) &&
+        incoming().displayName is string &&
+        incoming().displayName.size() >= 1 &&
+        incoming().displayName.size() <= 64 &&
+        incoming().totalPoints is int &&
+        incoming().totalPoints >= 0 &&
+        incoming().totalPoints <= 100000000 &&
+        (!('updatedAt' in incoming()) ||
+          (incoming().updatedAt is timestamp && incoming().updatedAt <= request.time));
+      allow delete: if isSignedIn() && request.auth.uid == playerId;
+    }
   }
 }
