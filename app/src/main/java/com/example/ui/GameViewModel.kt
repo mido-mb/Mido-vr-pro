@@ -241,7 +241,7 @@ class GameViewModel(
         }
     }
 
-    fun saveFacePhoto(base64: String) {
+    fun saveFaceRegistration(photoBase64: String, template: String) { viewModelScope.launch { repository.saveFaceRegistration(photoBase64, template).onSuccess { _statusMessage.value = "تم تسجيل وجهك بنجاح" }.onFailure { _statusMessage.value = it.localizedMessage ?: "فشل تسجيل الوجه" } } } fun deleteFaceRegistration() { viewModelScope.launch { repository.deleteFaceRegistration().onSuccess { _statusMessage.value = "تم حذف تسجيل الوجه" }.onFailure { _statusMessage.value = it.localizedMessage ?: "فشل حذف تسجيل الوجه" } } } fun updateFaceTemplateGradually(template: String) { viewModelScope.launch { repository.updateFaceTemplate(template) } } fun saveFacePhoto(base64: String) {
         val current = (profileState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             _isBusy.value = true
