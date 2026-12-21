@@ -89,7 +89,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LeaderboardScreen
 import com.example.ui.screens.MultiplayerLobbyScreen
 import com.example.ui.screens.PvpArenaScreen
-import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SettingsScreen; import com.example.ui.screens.FaceRegistrationScreen
 import com.example.ui.theme.DeepNavy
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.MidoVrTheme
@@ -187,7 +187,7 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
     val isMandatoryUpdate by viewModel.isMandatoryUpdate.collectAsStateWithLifecycle()
     val showOptionalUpdate by viewModel.showOptionalUpdate.collectAsStateWithLifecycle()
 
-    var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
+    var currentScreen by remember { mutableStateOf(AppScreen.HOME) }; var facePromptShown by remember(profile.uid) { mutableStateOf(false) }; LaunchedEffect(profile.uid, profile.faceTemplate) { if (!facePromptShown && profile.uid.isNotBlank() && profile.faceTemplate.isBlank() && currentScreen == AppScreen.HOME) { facePromptShown = true; currentScreen = AppScreen.FACE_REGISTRATION } }
     var selectedDroneMode by remember { mutableStateOf(DroneGameMode.WAVES) }
     val todayKey = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
     val prefs = remember(context) { context.getSharedPreferences("mido_vr_daily", Context.MODE_PRIVATE) }
