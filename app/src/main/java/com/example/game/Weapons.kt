@@ -64,8 +64,12 @@ data class WeaponSpec(
     val accentColor: Color,
     val muzzleColor: Color,
     val unlockPoints: Int = 0
-
-)
+) {
+    // Normal weapons: base 5, +1 per upgrade level, max 10. Snipers stay at 30.
+    fun damageAtUpgradeLevel(upgradeLevel: Int): Int =
+        if (category == WeaponCategory.SNIPER) 30
+        else (5 + upgradeLevel.coerceIn(0, 5)).coerceAtMost(10)
+}
 
 object WeaponArsenal {
     val all: List<WeaponSpec> = listOf(
@@ -76,7 +80,7 @@ object WeaponArsenal {
             category = WeaponCategory.PLASMA,
             fireMode = FireMode.AUTO,
             silhouette = WeaponSilhouette.PLASMA_BLASTER,
-            damage = 34,
+            damage = 5,
             headshotMultiplier = 1.9f,
             fireRateMs = 135L,
             magazineSize = 28,
@@ -97,7 +101,7 @@ object WeaponArsenal {
             category = WeaponCategory.ASSAULT,
             fireMode = FireMode.AUTO,
             silhouette = WeaponSilhouette.ASSAULT_MODERN,
-            damage = 26,
+            damage = 5,
             headshotMultiplier = 1.75f,
             fireRateMs = 105L,
             magazineSize = 30,
@@ -118,7 +122,7 @@ object WeaponArsenal {
             category = WeaponCategory.ASSAULT,
             fireMode = FireMode.AUTO,
             silhouette = WeaponSilhouette.ASSAULT_CLASSIC,
-            damage = 34,
+            damage = 5,
             headshotMultiplier = 1.85f,
             fireRateMs = 128L,
             magazineSize = 30,
@@ -139,7 +143,7 @@ object WeaponArsenal {
             category = WeaponCategory.ASSAULT,
             fireMode = FireMode.AUTO,
             silhouette = WeaponSilhouette.BATTLE_RIFLE,
-            damage = 38,
+            damage = 5,
             headshotMultiplier = 1.85f,
             fireRateMs = 155L,
             magazineSize = 24,
@@ -160,7 +164,7 @@ object WeaponArsenal {
             category = WeaponCategory.SMG,
             fireMode = FireMode.AUTO,
             silhouette = WeaponSilhouette.SMG_SILENCED,
-            damage = 20,
+            damage = 5,
             headshotMultiplier = 1.6f,
             fireRateMs = 82L,
             magazineSize = 35,
@@ -181,7 +185,7 @@ object WeaponArsenal {
             category = WeaponCategory.SMG,
             fireMode = FireMode.AUTO,
             silhouette = WeaponSilhouette.SMG_COMPACT,
-            damage = 19,
+            damage = 5,
             headshotMultiplier = 1.55f,
             fireRateMs = 64L,
             magazineSize = 32,
@@ -202,7 +206,7 @@ object WeaponArsenal {
             category = WeaponCategory.PISTOL,
             fireMode = FireMode.SEMI,
             silhouette = WeaponSilhouette.PISTOL,
-            damage = 22,
+            damage = 5,
             headshotMultiplier = 1.75f,
             fireRateMs = 150L,
             magazineSize = 18,
@@ -223,7 +227,7 @@ object WeaponArsenal {
             category = WeaponCategory.PISTOL,
             fireMode = FireMode.SEMI,
             silhouette = WeaponSilhouette.HEAVY_PISTOL,
-            damage = 52,
+            damage = 5,
             headshotMultiplier = 2.0f,
             fireRateMs = 310L,
             magazineSize = 8,
@@ -244,7 +248,7 @@ object WeaponArsenal {
             category = WeaponCategory.SHOTGUN,
             fireMode = FireMode.SHOTGUN,
             silhouette = WeaponSilhouette.SHOTGUN_PUMP,
-            damage = 16,
+            damage = 5,
             headshotMultiplier = 1.5f,
             fireRateMs = 680L,
             magazineSize = 8,
@@ -266,7 +270,7 @@ object WeaponArsenal {
             category = WeaponCategory.SHOTGUN,
             fireMode = FireMode.SHOTGUN,
             silhouette = WeaponSilhouette.SHOTGUN_TACTICAL,
-            damage = 14,
+            damage = 5,
             headshotMultiplier = 1.45f,
             fireRateMs = 420L,
             magazineSize = 10,
@@ -288,7 +292,7 @@ object WeaponArsenal {
             category = WeaponCategory.LMG,
             fireMode = FireMode.AUTO,
             silhouette = WeaponSilhouette.LMG_BELT,
-            damage = 28,
+            damage = 5,
             headshotMultiplier = 1.65f,
             fireRateMs = 112L,
             magazineSize = 75,
@@ -309,7 +313,7 @@ object WeaponArsenal {
             category = WeaponCategory.SNIPER,
             fireMode = FireMode.SEMI,
             silhouette = WeaponSilhouette.SNIPER_BOLT,
-            damage = 88,
+            damage = 30,
             headshotMultiplier = 1.7f,
             fireRateMs = 1050L,
             magazineSize = 6,
@@ -323,9 +327,9 @@ object WeaponArsenal {
             muzzleColor = ElectricCyan,
             unlockPoints = 0
         ),
-        WeaponSpec(id="aurora_pulse", name="Aurora Pulse", arabicName="Aurora Pulse", category=WeaponCategory.PLASMA, fireMode=FireMode.AUTO, silhouette=WeaponSilhouette.PLASMA_BLASTER, damage=34, headshotMultiplier=1.8f, fireRateMs=150L, magazineSize=28, reloadTimeMs=1500L, recoilKick=0.35f, spreadDeg=0.12f, adsZoom=1.4f, accuracyStat=97, mobilityStat=86, accentColor=Color(0xFF69F0AE), muzzleColor=Color(0xFF69F0AE), unlockPoints=2400),
-        WeaponSpec(id="dune_viper", name="Dune Viper", arabicName="Dune Viper", category=WeaponCategory.SNIPER, fireMode=FireMode.SEMI, silhouette=WeaponSilhouette.SNIPER_BOLT, damage=72, headshotMultiplier=2.4f, fireRateMs=1100L, magazineSize=8, reloadTimeMs=2200L, recoilKick=0.9f, spreadDeg=0.05f, adsZoom=3.2f, accuracyStat=99, mobilityStat=62, accentColor=Color(0xFFFFD54F), muzzleColor=Color(0xFFFFD54F), unlockPoints=3600),
-        WeaponSpec(id="harbor_wave", name="Harbor Wave", arabicName="Harbor Wave", category=WeaponCategory.SHOTGUN, fireMode=FireMode.SHOTGUN, silhouette=WeaponSilhouette.SHOTGUN_TACTICAL, damage=18, headshotMultiplier=1.4f, fireRateMs=520L, magazineSize=18, reloadTimeMs=1900L, recoilKick=0.7f, spreadDeg=1.8f, adsZoom=1.15f, pellets=6, accuracyStat=78, mobilityStat=80, accentColor=Color(0xFF40C4FF), muzzleColor=Color(0xFF40C4FF), unlockPoints=1900)
+        WeaponSpec(id="aurora_pulse", name="Aurora Pulse", arabicName="Aurora Pulse", category=WeaponCategory.PLASMA, fireMode=FireMode.AUTO, silhouette=WeaponSilhouette.PLASMA_BLASTER, damage=5, headshotMultiplier=1.8f, fireRateMs=150L, magazineSize=28, reloadTimeMs=1500L, recoilKick=0.35f, spreadDeg=0.12f, adsZoom=1.4f, accuracyStat=97, mobilityStat=86, accentColor=Color(0xFF69F0AE), muzzleColor=Color(0xFF69F0AE), unlockPoints=2400),
+        WeaponSpec(id="dune_viper", name="Dune Viper", arabicName="Dune Viper", category=WeaponCategory.SNIPER, fireMode=FireMode.SEMI, silhouette=WeaponSilhouette.SNIPER_BOLT, damage=30, headshotMultiplier=2.4f, fireRateMs=1100L, magazineSize=8, reloadTimeMs=2200L, recoilKick=0.9f, spreadDeg=0.05f, adsZoom=3.2f, accuracyStat=99, mobilityStat=62, accentColor=Color(0xFFFFD54F), muzzleColor=Color(0xFFFFD54F), unlockPoints=3600),
+        WeaponSpec(id="harbor_wave", name="Harbor Wave", arabicName="Harbor Wave", category=WeaponCategory.SHOTGUN, fireMode=FireMode.SHOTGUN, silhouette=WeaponSilhouette.SHOTGUN_TACTICAL, damage=5, headshotMultiplier=1.4f, fireRateMs=520L, magazineSize=18, reloadTimeMs=1900L, recoilKick=0.7f, spreadDeg=1.8f, adsZoom=1.15f, pellets=6, accuracyStat=78, mobilityStat=80, accentColor=Color(0xFF40C4FF), muzzleColor=Color(0xFF40C4FF), unlockPoints=1900)
 
     )
 
