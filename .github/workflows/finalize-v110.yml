@@ -33,7 +33,7 @@ jobs:
               assert n == 1, name
               return txt2
           s = sub(r"Row\(\s*modifier = Modifier\.fillMaxWidth\(\),\s*horizontalArrangement = Arrangement\.spacedBy\(14\.dp\)\) \{ Column\(", 'Column(', s, 'standalone-face-card')
-          s = sub(r"\} \} \} \} Row\(modifier = Modifier\.fillMaxWidth\(\), horizontalArrangement = Arrangement\.spacedBy\(14\.dp\)\n +\ ) \{\n +// Left:", '} } }\n        Row(\n            modifier = Modifier.fillMaxWidth(),\n            horizontalArrangement = Arrangement.spacedBy(14.dp)\n        ) {\n            // Left:', s, 'left-row-open')
+          s = sub(r"\} \} \} \} Row\(modifier = Modifier\.fillMaxWidth\(\), horizontalArrangement = Arrangement\.spacedBy\(14\.dp\)\n +\) \{\n +// Left:", '} } }\n        Row(\n            modifier = Modifier.fillMaxWidth(),\n            horizontalArrangement = Arrangement.spacedBy(14.dp)\n        ) {\n            // Left:', s, 'left-row-open')
           s = sub(r"Row\(horizontalArrangement = Arrangement\.spacedBy\(14\.dp\)\) \{ Column\(Modifier\.fillMaxWidth\(\)\.background\(Color\(0xFF0D1B2A\)[^\n]*?Row\(modifier = Modifier\.fillMaxWidth\(\), horizontalArrangement = Arrangement\.spacedBy\(14\.dp\), verticalAlignment = Alignment\.CenterVertically\) \{", 'Row(\n                        modifier = Modifier.fillMaxWidth(),\n                        horizontalArrangement = Arrangement.spacedBy(14.dp),\n                        verticalAlignment = Alignment.CenterVertically\n                    ) {', s, 'remove-duplicate-face-card')
           n = s.count(') { Column(horizontalAlignment')
           print('stray-column wrappers', n)
