@@ -47,6 +47,12 @@ class GameViewModel(
     private val _isMandatoryUpdate = MutableStateFlow(false)
     val isMandatoryUpdate: StateFlow<Boolean> = _isMandatoryUpdate.asStateFlow()
 
+    private val _isCheckingUpdates = MutableStateFlow(false)
+    val isCheckingUpdates: StateFlow<Boolean> = _isCheckingUpdates.asStateFlow()
+
+    private val _updateCheckStatusText = MutableStateFlow<String?>(null)
+    val updateCheckStatusText: StateFlow<String?> = _updateCheckStatusText.asStateFlow()
+
     val isAdminOwner: Boolean
         get() = userEmail.equals("mido11mb@gmail.com", ignoreCase = true)
 
@@ -126,7 +132,12 @@ class GameViewModel(
 
     fun checkForUpdates(silent: Boolean = false) {
         viewModelScope.launch {
+            if (!silent) {
+                _isCheckingUpdates.value = true
+                _updateCheckStatusText.value = "جارٍ التحقق من آخر إصدار..."
+            }
             val result = repository.fetchAppVersionConfig()
+            _isCheckingUpdates.value = false
             result.onSuccess { cfg ->
                 _updateConfig.value = cfg
                 if (cfg != null) {
@@ -136,13 +147,22 @@ class GameViewModel(
                     val optionalNow = !mandatoryNow && currentCode < cfg.latestVersionCode
                     _isMandatoryUpdate.value = mandatoryNow
                     _showOptionalUpdate.value = optionalNow
-                    if (!silent && !mandatoryNow && !optionalNow) {
-                        _statusMessage.value = "أنت تستخدم أحدث إصدار (${BuildConfig.VERSION_NAME})"
+                    if (mandatoryNow || optionalNow) {
+                        _updateCheckStatusText.value = "يتوفر إصدار جديد: v${cfg.latestVersionName}"
+                    } else {
+                        _updateCheckStatusText.value = "أنت على أحدث إصدار (v${BuildConfig.VERSION_NAME}) ✓"
+                        if (!silent) {
+                            _statusMessage.value = "أنت تستخدم أحدث إصدار (${BuildConfig.VERSION_NAME})"
+                        }
                     }
-                } else if (!silent) {
-                    _statusMessage.value = "لا توجد تحديثات منشورة حالياً"
+                } else {
+                    _updateCheckStatusText.value = "أنت على أحدث إصدار (v${BuildConfig.VERSION_NAME}) ✓"
+                    if (!silent) {
+                        _statusMessage.value = "لا توجد تحديثات أحدث حالياً"
+                    }
                 }
             }.onFailure { err ->
+                _updateCheckStatusText.value = "تعذر الاتصال بخادم التحديثات"
                 if (!silent) {
                     _statusMessage.value = err.localizedMessage ?: "تعذر التحقق من التحديثات"
                 }

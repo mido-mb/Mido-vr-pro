@@ -99,7 +99,8 @@ data class GunsmithLoadout(
 enum class DroneGameMode(val arabicLabel: String, val subtitle: String) {
     WAVES("الموجات", "موجات متصاعدة بدون نهاية"),
     BLITZ_60("تحدي 60ث", "اقضِ على أكبر عدد قبل الوقت"),
-    SNIPER_ONLY("قناص فقط", "AWP مع مضاعفة نقاط الرأس")
+    SNIPER_ONLY("قناص فقط", "AWP مع مضاعفة نقاط الرأس"),
+    BOSS_RAID("غارة الزعيم", "زعيم ضخم بأجزاء ضعف ومراحل")
 }
 
 object QuickEmotes {

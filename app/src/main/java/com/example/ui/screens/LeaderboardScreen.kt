@@ -41,6 +41,7 @@ import com.example.data.ImageUtils
 import com.example.data.LeaderboardEntry
 import com.example.data.RankTier
 import com.example.data.UiState
+import com.example.ui.components.RankBadge
 import com.example.ui.theme.BronzeRank
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.ElectricCyan
@@ -158,13 +159,19 @@ fun LeaderboardScreen(
                                             )
                                             AvatarCircle("", 34.dp, ElectricCyan)
                                             Column {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (isMe) "${entry.displayName} (أنت)" else entry.displayName,
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        color = Color.White
+                                                    )
+                                                    RankBadge(tier = tier, compact = true)
+                                                }
                                                 Text(
-                                                    text = if (isMe) "${entry.displayName} (أنت)" else entry.displayName,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    color = Color.White
-                                                )
-                                                Text(
-                                                    text = "${tier.arabicLabel} • فوز: ${entry.pvpWins}",
+                                                    text = "فوز: ${entry.pvpWins} • إقصاءات: ${entry.pvpKills}",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = TextSecondary
                                                 )
@@ -212,9 +219,12 @@ private fun PodiumCard(rank: Int, entry: LeaderboardEntry, metricValue: String, 
                 }
             }
             AvatarCircle("", 42.dp, color)
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(entry.displayName, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
-                Text(metricValue, style = MaterialTheme.typography.labelMedium, color = color)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RankBadge(tier = RankTier.safeValueOf(entry.rankTier), compact = true)
+                    Text(metricValue, style = MaterialTheme.typography.labelMedium, color = color)
+                }
             }
         }
     }

@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.midovr.kqxmtz"
     minSdk = 24
     targetSdk = 37
-    versionCode = 15
-    versionName = "1.40"
+    versionCode = 16
+    versionName = "1.50"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -90,6 +90,8 @@ dependencies {
   implementation(libs.androidx.camera.camera2)
   implementation(libs.androidx.camera.core)
   implementation("com.google.mlkit:pose-detection:18.0.0-beta5"); implementation("com.google.mlkit:face-detection:16.1.7")
+  implementation("com.google.mlkit:barcode-scanning:17.3.0")
+  implementation("com.google.zxing:core:3.5.3")
   implementation(libs.androidx.camera.lifecycle)
   implementation(libs.androidx.camera.view)
   implementation(libs.androidx.compose.material.icons.core)

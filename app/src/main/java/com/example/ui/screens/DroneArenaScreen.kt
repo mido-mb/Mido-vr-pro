@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.Button
@@ -67,6 +68,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -88,6 +90,7 @@ import com.example.R
 import com.example.game.DroneGameMode
 import com.example.game.FireMode
 import com.example.game.GunsmithLoadout
+import com.example.game.ProControlsPrefs
 import com.example.game.SoundFxEngine
 import com.example.game.SpatialOrientationEngine
 import com.example.game.WeaponArsenal
@@ -100,6 +103,9 @@ import com.example.ui.components.KillFeedEntry
 import com.example.ui.components.KillFeedStrip
 import com.example.ui.components.LiveCameraBackground
 import com.example.ui.components.RadarBlip
+import com.example.ui.components.SnapshotStat
+import com.example.ui.components.VictorySnapshotSharer
+import com.example.ui.components.VictoryStatsRow
 import com.example.ui.components.rememberCameraPermissionState
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.ElectricCyan
@@ -159,12 +165,20 @@ fun DroneArenaScreen(
     val scope = rememberCoroutineScope()
     val (hasCamera, requestCamera) = rememberCameraPermissionState()
 
+    val proControls = remember(context) { ProControlsPrefs.load(context) }
+
     val orientationEngine = remember { SpatialOrientationEngine(context) }
     val soundFx = remember { SoundFxEngine(context) }
 
-    LaunchedEffect(invertGyro, sensitivity, soundEnabled, hapticsEnabled) {
+    // Weapon state (declared early so ADS state drives Pro Gyro sensitivity)
+    val effectiveInitialId = if (gameMode == DroneGameMode.SNIPER_ONLY) "awp_arctic" else initialWeaponId
+    var baseWeapon by remember(effectiveInitialId) { mutableStateOf(WeaponArsenal.byId(effectiveInitialId)) }
+    val currentWeapon = remember(baseWeapon, loadout) { loadout.applyTo(baseWeapon) }
+    var isAds by remember { mutableStateOf(false) }
+
+    LaunchedEffect(invertGyro, sensitivity, soundEnabled, hapticsEnabled, isAds, proControls.adsGyroSensitivity) {
         orientationEngine.invertPitch = invertGyro
-        orientationEngine.sensitivity = sensitivity
+        orientationEngine.sensitivity = if (isAds) sensitivity * proControls.adsGyroSensitivity else sensitivity
         soundFx.soundEnabled = soundEnabled
         soundFx.hapticsEnabled = hapticsEnabled
     }
@@ -184,7 +198,12 @@ fun DroneArenaScreen(
     var score by remember { mutableLongStateOf(0L) }
     var destroyedCount by remember { mutableIntStateOf(0) }
     var headshotsCount by remember { mutableIntStateOf(0) }
+    var shotsFired by remember { mutableIntStateOf(0) }
+    var shotsHit by remember { mutableIntStateOf(0) }
+    var totalDamageDealt by remember { mutableIntStateOf(0) }
+    var bossesDefeated by remember { mutableIntStateOf(0) }
     var combo by remember { mutableIntStateOf(0) }
+    var bestCombo by remember { mutableIntStateOf(0) }
     var playerHp by remember { mutableIntStateOf(100) }
     var gameOver by remember { mutableStateOf(false) }
     var damageFlash by remember { mutableFloatStateOf(0f) }
@@ -204,14 +223,8 @@ fun DroneArenaScreen(
     var shieldCooldownSec by remember { mutableIntStateOf(0) }; var shieldHp by remember { mutableIntStateOf(0) }; var shieldVisualAlpha by remember { mutableFloatStateOf(0f) }
     val isShieldActive = shieldActiveMs > 0L && shieldHp > 0
 
-    // Weapon state (locked to AWP in SNIPER_ONLY mode)
-    val effectiveInitialId = if (gameMode == DroneGameMode.SNIPER_ONLY) "awp_arctic" else initialWeaponId
-    var baseWeapon by remember(effectiveInitialId) { mutableStateOf(WeaponArsenal.byId(effectiveInitialId)) }
-    val currentWeapon = remember(baseWeapon, loadout) { loadout.applyTo(baseWeapon) }
-
     var ammo by remember(currentWeapon.id) { mutableIntStateOf(currentWeapon.magazineSize) }
     var isReloading by remember { mutableStateOf(false) }
-    var isAds by remember { mutableStateOf(false) }
     var lastShotAt by remember { mutableLongStateOf(0L) }
     var recoilAmount by remember { mutableFloatStateOf(0f) }
     var muzzleFlash by remember { mutableFloatStateOf(0f) }
@@ -228,6 +241,46 @@ fun DroneArenaScreen(
 
     fun spawnWave(waveNum: Int) {
         drones.clear()
+        if (gameMode == DroneGameMode.BOSS_RAID) {
+            val bossHp = 260 + waveNum * 120
+            val wingHp = 75 + waveNum * 30
+            drones.add(
+                WallDrone(
+                    id = waveNum * 1000,
+                    relYawDeg = 0f,
+                    relPitchDeg = 2f,
+                    hp = bossHp,
+                    maxHp = bossHp,
+                    scale = 1.65f,
+                    kind = "BOSS",
+                    accent = CrimsonAlert,
+                    velYawDeg = 1.9f,
+                    velPitchDeg = 1.0f,
+                    strafePhase = 0f,
+                    attackCooldownMs = (2800L - waveNum * 180L).coerceAtLeast(1500L)
+                )
+            )
+            // Destructible wing weak-point turrets orbiting the Boss
+            listOf(-18f, 18f).forEachIndexed { idx, xOff ->
+                drones.add(
+                    WallDrone(
+                        id = waveNum * 1000 + idx + 1,
+                        relYawDeg = xOff,
+                        relPitchDeg = -6f,
+                        hp = wingHp,
+                        maxHp = wingHp,
+                        scale = 0.85f,
+                        kind = "TURRET",
+                        accent = WarningAmber,
+                        velYawDeg = if (idx == 0) 2.5f else -2.5f,
+                        velPitchDeg = 1.6f,
+                        strafePhase = idx * 2.1f,
+                        attackCooldownMs = Random.nextLong(2200L, 3800L)
+                    )
+                )
+            }
+            return
+        }
         val baseCount = if (gameMode == DroneGameMode.BLITZ_60) 6 else 4 + waveNum
         val count = baseCount.coerceAtMost(9)
         repeat(count) { idx ->
@@ -443,6 +496,7 @@ fun DroneArenaScreen(
         }
         lastShotAt = now
         ammo = (ammo - 1).coerceAtLeast(0)
+        shotsFired += 1
         recoilAmount = (recoilAmount + currentWeapon.recoilKick * 0.45f).coerceAtMost(1f)
         muzzleFlash = 1f
         tracerAlpha = 1f
@@ -452,20 +506,29 @@ fun DroneArenaScreen(
         if (lockedDroneIndex in drones.indices) {
             val target = drones[lockedDroneIndex]
             val isCrit = lockedIsCrit
+            val hasTurretsUp = target.kind == "BOSS" && drones.any { it.kind == "TURRET" }
+            val armorMult = if (hasTurretsUp) 0.55f else 1.0f // Destroy turrets to remove boss armor!
             val totalDmg = (currentWeapon.damage * currentWeapon.pellets *
-                (if (isCrit) currentWeapon.headshotMultiplier else 1f)).roundToInt()
+                (if (isCrit) currentWeapon.headshotMultiplier else 1f) * armorMult).roundToInt().coerceAtLeast(1)
 
+            shotsHit += 1
+            totalDamageDealt += totalDmg
             hitMarker = 1f
             isHeadshotHit = isCrit
             soundFx.playHitMarker(isCrit)
             combo += 1
+            if (combo > bestCombo) bestCombo = combo
 
             val newHp = target.hp - totalDmg
             if (newHp <= 0) {
                 drones.removeAt(lockedDroneIndex)
                 destroyedCount += 1
                 var pts = when (target.kind) {
-                    "BOSS" -> 420L
+                    "BOSS" -> {
+                        bossesDefeated += 1
+                        if (gameMode == DroneGameMode.BOSS_RAID) 1000L + wave * 250L else 420L
+                    }
+                    "TURRET" -> 320L
                     "HEAVY" -> 210L
                     else -> 120L
                 } + (combo.coerceAtMost(8) * 15L)
@@ -523,6 +586,16 @@ fun DroneArenaScreen(
             // spins on the main thread until the magazine is empty and the
             // app freezes/crashes while firing all bullets.
             delay(currentWeapon.fireRateMs.coerceAtLeast(50L))
+        }
+    }
+
+    // Optional Pro Auto-Fire when crosshair is locked onto a drone
+    val isDroneLockedNow = lockedDroneIndex in drones.indices
+    LaunchedEffect(proControls.autoFireOnLock, isDroneLockedNow, wallScanned, isHealingLocked, isReloading, gameOver) {
+        if (!proControls.autoFireOnLock) return@LaunchedEffect
+        while (wallScanned && !gameOver && !isHealingLocked && !isReloading && lockedDroneIndex in drones.indices) {
+            fireShot()
+            delay(currentWeapon.fireRateMs.coerceAtLeast(95L))
         }
     }
 
@@ -920,6 +993,51 @@ fun DroneArenaScreen(
             )
         }
 
+        // Dramatic AR Boss Raid Health Bar
+        if (wallScanned && !gameOver && gameMode == DroneGameMode.BOSS_RAID) {
+            val activeBoss = drones.firstOrNull { it.kind == "BOSS" }
+            if (activeBoss != null) {
+                val bossFrac = (activeBoss.hp.toFloat() / activeBoss.maxHp.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
+                val turretsLeft = drones.count { it.kind == "TURRET" }
+                val enraged = bossFrac <= 0.5f
+                Surface(
+                    color = VoidNavy.copy(alpha = 0.88f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, if (enraged) CrimsonAlert else WarningAmber),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(top = 66.dp)
+                        .width(280.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                text = when {
+                                    enraged -> "🔥 زعيم غاضب Lv.$wave"
+                                    turretsLeft > 0 -> "🛡️ زعيم Lv.$wave ($turretsLeft مدافع)"
+                                    else -> "⚠️ زعيم Lv.$wave (الدرع مكسور!)"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (enraged) CrimsonAlert else GoldRank,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text("${activeBoss.hp}/${activeBoss.maxHp}", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                        }
+                        LinearProgressIndicator(
+                            progress = { bossFrac },
+                            color = if (enraged) CrimsonAlert else WarningAmber,
+                            trackColor = TacticalSurface,
+                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))
+                        )
+                    }
+                }
+            }
+        }
+
         // 6. Phase 1 Call-To-Action: Scan Wall
         if (!wallScanned && !gameOver) {
             Column(
@@ -1015,7 +1133,8 @@ fun DroneArenaScreen(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(start = 18.dp, bottom = 18.dp),
+                    .padding(start = 18.dp, bottom = 18.dp)
+                    .alpha(proControls.hudOpacity),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Tactical Gadgets Row
@@ -1135,7 +1254,8 @@ fun DroneArenaScreen(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(end = 20.dp, bottom = 18.dp),
+                    .padding(end = 20.dp, bottom = 18.dp)
+                    .alpha(proControls.hudOpacity),
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1265,47 +1385,65 @@ fun DroneArenaScreen(
             }
         }
 
-        // 9. Game Over Summary Overlay
+        // 9. Game Over / Victory Snapshot Summary Overlay
         if (gameOver) {
+            val accuracyPct = if (shotsFired > 0) ((shotsHit * 100f) / shotsFired).roundToInt() else 0
+            val summaryTitle = when {
+                gameMode == DroneGameMode.BOSS_RAID && bossesDefeated > 0 -> "انتصار على الزعيم!"
+                gameMode == DroneGameMode.BLITZ_60 -> "انتهى وقت التحدي!"
+                else -> "انتهت الجولة!"
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(VoidNavy.copy(alpha = 0.82f)),
+                    .background(VoidNavy.copy(alpha = 0.85f)),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
                     color = TacticalSurface,
                     shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.5.dp, ElectricCyan),
-                    modifier = Modifier.padding(24.dp)
+                    modifier = Modifier.padding(20.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(28.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            if (gameMode == DroneGameMode.BLITZ_60) "انتهى وقت التحدي!" else "انتهت الجولة!",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = ElectricCyan
+                        Text(summaryTitle, style = MaterialTheme.typography.headlineMedium, color = ElectricCyan)
+                        VictoryStatsRow(
+                            stats = listOf(
+                                SnapshotStat("النقاط", "$score", GoldRank),
+                                SnapshotStat("الدرونات", "$destroyedCount", ElectricCyan),
+                                SnapshotStat("الرأس", "$headshotsCount", WarningAmber),
+                                SnapshotStat("الدقة", "$accuracyPct%", EmeraldHeal),
+                                SnapshotStat("أعلى كومبو", "x$bestCombo", CrimsonAlert)
+                            )
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("النقاط", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                                Text("$score", style = MaterialTheme.typography.headlineLarge, color = GoldRank)
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("الدرونات", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                                Text("$destroyedCount", style = MaterialTheme.typography.headlineLarge, color = ElectricCyan)
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("الرأس", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                                Text("$headshotsCount", style = MaterialTheme.typography.headlineLarge, color = WarningAmber)
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(onClick = onBack) {
                                 Text("القائمة الرئيسية")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    VictorySnapshotSharer.shareCard(
+                                        context = context,
+                                        title = summaryTitle,
+                                        subtitle = gameMode.arabicLabel,
+                                        stats = listOf(
+                                            "النقاط" to "$score",
+                                            "الدرونات" to "$destroyedCount",
+                                            "الدقة" to "$accuracyPct%",
+                                            "الضرر" to "$totalDamageDealt"
+                                        ),
+                                        accentHex = 0xFF00E5FF.toInt()
+                                    )
+                                },
+                                border = BorderStroke(1.dp, GoldRank)
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, tint = GoldRank, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("مشاركة", color = GoldRank)
                             }
                             Button(
                                 onClick = {
@@ -1313,7 +1451,12 @@ fun DroneArenaScreen(
                                     score = 0L
                                     destroyedCount = 0
                                     headshotsCount = 0
+                                    shotsFired = 0
+                                    shotsHit = 0
+                                    totalDamageDealt = 0
+                                    bossesDefeated = 0
                                     combo = 0
+                                    bestCombo = 0
                                     blitzRemainingSec = 60
                                     playerHp = 100
                                     healRemainingSec = 0

@@ -187,6 +187,8 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
     val updateConfig by viewModel.updateConfig.collectAsStateWithLifecycle()
     val isMandatoryUpdate by viewModel.isMandatoryUpdate.collectAsStateWithLifecycle()
     val showOptionalUpdate by viewModel.showOptionalUpdate.collectAsStateWithLifecycle()
+    val isCheckingUpdates by viewModel.isCheckingUpdates.collectAsStateWithLifecycle()
+    val updateCheckStatusText by viewModel.updateCheckStatusText.collectAsStateWithLifecycle()
 
     var currentScreen by remember { mutableStateOf(AppScreen.HOME) }; var facePromptShown by remember { mutableStateOf(false) }
     var selectedDroneMode by remember { mutableStateOf(DroneGameMode.WAVES) }
@@ -406,6 +408,8 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
                                 onSaveBodyPhoto = { viewModel.saveBodyPhoto(it) },
                                 onSaveFacePhoto = { viewModel.saveFacePhoto(it) }, onRegisterFace = { currentScreen = AppScreen.FACE_REGISTRATION }, onDeleteFaceRegistration = { viewModel.deleteFaceRegistration() },
                                 onCheckUpdates = { viewModel.checkForUpdates(silent = false) },
+                                isCheckingUpdates = isCheckingUpdates,
+                                updateCheckStatus = updateCheckStatusText,
                                 onPublishUpdate = { code, name, log, url, mand ->
                                     viewModel.publishForcedUpdate(code, name, log, url, mand)
                                 },

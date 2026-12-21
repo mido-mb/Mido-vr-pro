@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -58,6 +61,8 @@ import com.example.game.WeaponBarrel
 import com.example.game.WeaponLaser
 import com.example.game.WeaponOptic
 import com.example.game.WeaponSkin
+import com.example.ui.components.RankBadge
+import com.example.ui.components.RankProgressStrip
 import com.example.ui.components.WeaponSilhouettePreview
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.ElectricCyan
@@ -152,9 +157,15 @@ fun HomeScreen(
                                 Icon(Icons.Default.Person, null, tint = ElectricCyan)
                             }
                         }
-                        Column {
-                            Text(profile.displayName, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
-                            Text("${rank.arabicLabel} • ${profile.totalPoints} نقطة", style = MaterialTheme.typography.labelSmall, color = GoldRank)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.width(196.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(profile.displayName, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
+                                RankBadge(tier = rank, compact = true)
+                            }
+                            RankProgressStrip(totalPoints = profile.totalPoints, modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -205,12 +216,15 @@ fun HomeScreen(
                     testTag = "play_drone_mode_card",
                     onClick = { onPlayDrones(selectedDroneMode) },
                     extraHeader = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.horizontalScroll(rememberScrollState())
+                        ) {
                             DroneGameMode.entries.forEach { m ->
                                 FilterChip(
                                     selected = selectedDroneMode == m,
                                     onClick = { selectedDroneMode = m },
-                                    label = { Text(m.arabicLabel, style = MaterialTheme.typography.labelSmall) }
+                                    label = { Text(m.arabicLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
                                 )
                             }
                         }

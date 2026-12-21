@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -68,6 +69,9 @@ import com.example.data.RoomPlayerState
 import androidx.compose.runtime.LaunchedEffect
 import com.example.data.UserProfile
 import com.example.game.QuickEmotes
+import com.example.game.TeamUtils
+import com.example.ui.components.QrRoomScannerDialog
+import com.example.ui.components.RoomQrCodeBadge
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldHeal
@@ -102,6 +106,8 @@ fun MultiplayerLobbyScreen(
     var roomCodeInput by remember { mutableStateOf("") }
     var selectedMap by remember { mutableStateOf(MapPreset.AR_ARENA) }
     var targetKills by remember { mutableLongStateOf(5L) }
+    var isTeamMatch2v2 by remember { mutableStateOf(false) }
+    var showQrScanner by remember { mutableStateOf(false) }
     var knownMemberUids by remember(activeRoom?.roomCode) { mutableStateOf<Set<String>>(emptySet()) }
     var joinAlertText by remember(activeRoom?.roomCode) { mutableStateOf<String?>(null) }
 
@@ -204,10 +210,30 @@ fun MultiplayerLobbyScreen(
                             }
                         }
 
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("النمط:", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
+                            FilterChip(
+                                selected = !isTeamMatch2v2,
+                                onClick = { isTeamMatch2v2 = false },
+                                label = { Text("فردي / 1v1") }
+                            )
+                            FilterChip(
+                                selected = isTeamMatch2v2,
+                                onClick = {
+                                    isTeamMatch2v2 = true
+                                    if (targetKills < 10L) targetKills = 10L
+                                },
+                                label = { Text("فرق 2 ضد 2") }
+                            )
+                        }
+
                         Spacer(Modifier.height(4.dp))
 
                         Button(
-                            onClick = { onCreateRoom(selectedMap, targetKills, 6L) },
+                            onClick = { onCreateRoom(selectedMap, targetKills, if (isTeamMatch2v2) 4L else 6L) },
                             enabled = !isBusy,
                             colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = VoidNavy),
                             shape = RoundedCornerShape(14.dp),
@@ -242,16 +268,28 @@ fun MultiplayerLobbyScreen(
                             modifier = Modifier.fillMaxWidth().testTag("room_code_input")
                         )
 
-                        Button(
-                            onClick = { onJoinRoom(roomCodeInput) },
-                            enabled = !isBusy && roomCodeInput.trim().length >= 4,
-                            colors = ButtonDefaults.buttonColors(containerColor = CrimsonAlert, contentColor = Color.White),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("join_room_button")
-                        ) {
-                            Icon(Icons.Default.Login, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.join_room), fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = { onJoinRoom(roomCodeInput) },
+                                enabled = !isBusy && roomCodeInput.trim().length >= 4,
+                                colors = ButtonDefaults.buttonColors(containerColor = CrimsonAlert, contentColor = Color.White),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).height(50.dp).testTag("join_room_button")
+                            ) {
+                                Icon(Icons.Default.Login, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.join_room), fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { showQrScanner = true },
+                                border = BorderStroke(1.dp, ElectricCyan),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.height(50.dp).testTag("scan_qr_button")
+                            ) {
+                                Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = ElectricCyan)
+                                Spacer(Modifier.width(6.dp))
+                                Text("مسح QR", color = ElectricCyan, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -299,11 +337,26 @@ fun MultiplayerLobbyScreen(
                             }
                         }
 
-                        Text(
-                            "اللاعبون: ${activeRoom.memberUids.size}/${activeRoom.maxPlayers} • هدف الإقصاء: ${activeRoom.targetKills}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = GoldRank
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    "اللاعبون: ${activeRoom.memberUids.size}/${activeRoom.maxPlayers} • هدف الإقصاء: ${activeRoom.targetKills}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = GoldRank
+                                )
+                                if (activeRoom.maxPlayers == 4L) {
+                                    Text(
+                                        "نمط فرق 2 ضد 2 (تلقائي عند دخول 3+ لاعبين)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ElectricCyan
+                                    )
+                                }
+                            }
+                            RoomQrCodeBadge(roomCode = activeRoom.roomCode, qrSize = 68.dp)
+                        }
                     }
 
                     joinAlertText?.let { alertMsg ->
@@ -370,6 +423,22 @@ fun MultiplayerLobbyScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (uid == activeRoom.hostUid) GoldRank else EmeraldHeal
                                     )
+                                    if (TeamUtils.isTeamMode(activeRoom)) {
+                                        val team = TeamUtils.teamForMember(activeRoom, uid)
+                                        Surface(
+                                            color = team.color.copy(alpha = 0.22f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, team.color)
+                                        ) {
+                                            Text(
+                                                "فريق ${team.arabicLabel}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = team.color,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
                                 Text(text = "HP ${player?.hp ?: 100} • ID ${bodySignature(player?.bodyPhotoBase64.orEmpty()).hashCode().toString().takeLast(4)}", style = MaterialTheme.typography.labelSmall, color = if ((player?.hp ?: 100) > 35) EmeraldHeal else Color(0xFFFF5252), fontWeight = FontWeight.Bold)
                                 LinearProgressIndicator(progress = { ((player?.hp ?: 100).coerceIn(0, 100)) / 100f }, modifier = Modifier.fillMaxWidth(0.8f).height(5.dp), color = if ((player?.hp ?: 100) > 35) EmeraldHeal else Color(0xFFFF5252), trackColor = Color.DarkGray)
                                     val emote = player?.quickEmote.orEmpty()
@@ -449,5 +518,16 @@ fun MultiplayerLobbyScreen(
                 }
             }
         }
+    }
+
+    if (showQrScanner) {
+        QrRoomScannerDialog(
+            onCodeScanned = { code ->
+                showQrScanner = false
+                roomCodeInput = code
+                onJoinRoom(code)
+            },
+            onDismiss = { showQrScanner = false }
+        )
     }
 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +55,7 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.data.ImageUtils
 import com.example.data.UserProfile
+import com.example.game.ProControlsPrefs
 import com.example.ui.components.PhotoCaptureDialog
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.ElectricCyan
@@ -80,9 +82,13 @@ fun SettingsScreen(
     onSaveBodyPhoto: (String) -> Unit,
     onSaveFacePhoto: (String) -> Unit, onRegisterFace: () -> Unit = {}, onDeleteFaceRegistration: () -> Unit = {},
     onCheckUpdates: () -> Unit,
+    isCheckingUpdates: Boolean = false,
+    updateCheckStatus: String? = null,
     onPublishUpdate: (versionCode: Long, versionName: String, changelog: String, url: String, mandatory: Boolean) -> Unit,
     onSignOut: () -> Unit
 ) {
+    val context = LocalContext.current
+    var proControls by remember(context) { mutableStateOf(ProControlsPrefs.load(context)) }
     var displayName by remember(profile.displayName) { mutableStateOf(profile.displayName) }
     var invertGyro by remember(profile.invertGyro) { mutableStateOf(profile.invertGyro) }
     var sensitivity by remember(profile.sensitivity) { mutableDoubleStateOf(profile.sensitivity) }
@@ -234,7 +240,10 @@ fun SettingsScreen(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
-                            onClick = { onSaveSettings(displayName, invertGyro, sensitivity, soundEnabled, hapticsEnabled) },
+                            onClick = {
+                                ProControlsPrefs.save(context, proControls)
+                                onSaveSettings(displayName, invertGyro, sensitivity, soundEnabled, hapticsEnabled)
+                            },
                             enabled = !isBusy,
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldHeal, contentColor = VoidNavy),
                             modifier = Modifier.weight(1f).height(48.dp).testTag("save_settings_button")
@@ -246,14 +255,95 @@ fun SettingsScreen(
 
                         OutlinedButton(
                             onClick = onCheckUpdates,
+                            enabled = !isCheckingUpdates,
                             border = BorderStroke(1.dp, ElectricCyan),
                             modifier = Modifier.weight(1f).height(48.dp).testTag("check_updates_button")
                         ) {
                             Icon(Icons.Default.SystemUpdate, null, tint = ElectricCyan)
                             Spacer(Modifier.width(4.dp))
-                            Text("تحديثات (v${BuildConfig.VERSION_NAME})", color = ElectricCyan, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                if (isCheckingUpdates) "جارٍ الفحص..." else "فحص التحديثات",
+                                color = ElectricCyan,
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                     }
+
+                    // Live Version & Update Status Strip
+                    Surface(
+                        color = VoidNavy.copy(alpha = 0.72f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "الإصدار الحالي: v${BuildConfig.VERSION_NAME} (بناء #${BuildConfig.VERSION_CODE})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ElectricCyan,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                updateCheckStatus ?: "اضغط «فحص التحديثات» للتحقق من آخر إصدار متاح",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pro Controls Card (ADS Gyro, Auto-Fire on Lock, HUD Opacity)
+        Surface(
+            color = TacticalSurface,
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, GoldRank.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("تحكم احترافي (Pro Controls)", style = MaterialTheme.typography.titleMedium, color = GoldRank)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "حساسية الجيروسكوب بالمنظار (ADS): ${"%.2f".format(proControls.adsGyroSensitivity)}x",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        Slider(
+                            value = proControls.adsGyroSensitivity,
+                            onValueChange = {
+                                val next = proControls.copy(adsGyroSensitivity = it)
+                                proControls = next
+                                ProControlsPrefs.save(context, next)
+                            },
+                            valueRange = 0.3f..2.5f
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "شفافية أزرار التحكم: ${(proControls.hudOpacity * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        Slider(
+                            value = proControls.hudOpacity,
+                            onValueChange = {
+                                val next = proControls.copy(hudOpacity = it)
+                                proControls = next
+                                ProControlsPrefs.save(context, next)
+                            },
+                            valueRange = 0.45f..1.0f
+                        )
+                    }
+                }
+                ToggleRow(
+                    label = "إطلاق تلقائي عند تثبيت الايم على الوجه أو الدرون (Auto-Fire)",
+                    checked = proControls.autoFireOnLock
+                ) { enabled ->
+                    val next = proControls.copy(autoFireOnLock = enabled)
+                    proControls = next
+                    ProControlsPrefs.save(context, next)
                 }
             }
         }

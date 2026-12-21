@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TagFaces
 import androidx.compose.material.icons.filled.ZoomIn
@@ -66,6 +67,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -87,9 +89,12 @@ import com.example.data.RoomPlayerState
 import com.example.data.RoomStatus
 import com.example.game.FireMode
 import com.example.game.GunsmithLoadout
+import com.example.game.ProControlsPrefs
 import com.example.game.QuickEmotes
 import com.example.game.SoundFxEngine
 import com.example.game.SpatialOrientationEngine
+import com.example.game.TeamSide
+import com.example.game.TeamUtils
 import com.example.game.WeaponArsenal
 import com.example.ui.components.CameraPermissionGateBanner
 import com.example.ui.components.CircularMiniRadar
@@ -100,6 +105,9 @@ import com.example.ui.components.KillFeedEntry
 import com.example.ui.components.KillFeedStrip
 import com.example.ui.components.LiveCameraBackground
 import com.example.ui.components.RadarBlip
+import com.example.ui.components.SnapshotStat
+import com.example.ui.components.VictorySnapshotSharer
+import com.example.ui.components.VictoryStatsRow
 import com.example.ui.components.rememberCameraPermissionState
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.ElectricCyan
@@ -316,14 +324,22 @@ fun PvpArenaScreen(
     }
 
     val context = LocalContext.current
+    val proControls = remember(context) { ProControlsPrefs.load(context) }
+    val isTeamMode = TeamUtils.isTeamMode(room)
+    val myTeam = TeamUtils.teamForMember(room, myUid)
     val scope = rememberCoroutineScope()
     val (hasCamera, requestCamera) = rememberCameraPermissionState()
     val orientationEngine = remember { SpatialOrientationEngine(context) }
     val soundFx = remember { SoundFxEngine(context) }
 
-    LaunchedEffect(invertGyro, sensitivity, soundEnabled, hapticsEnabled) {
+    // Weapon state declared before gyro effect so ADS drives Pro Gyro sensitivity
+    val baseWeapon = remember(initialWeaponId) { WeaponArsenal.byId(initialWeaponId) }
+    val currentWeapon = remember(baseWeapon, loadout) { loadout.applyTo(baseWeapon) }
+    var isAds by remember { mutableStateOf(false) }
+
+    LaunchedEffect(invertGyro, sensitivity, soundEnabled, hapticsEnabled, isAds, proControls.adsGyroSensitivity) {
         orientationEngine.invertPitch = invertGyro
-        orientationEngine.sensitivity = sensitivity
+        orientationEngine.sensitivity = if (isAds) sensitivity * proControls.adsGyroSensitivity else sensitivity
         soundFx.soundEnabled = soundEnabled
         soundFx.hapticsEnabled = hapticsEnabled
     }
@@ -343,12 +359,27 @@ fun PvpArenaScreen(
     var deaths by remember { mutableLongStateOf(0L) }
     var matchScore by remember { mutableLongStateOf(0L) }
     var matchPoints by remember { mutableLongStateOf(0L) } // top scoreboard: +1 per kill
+    var shotsFired by remember { mutableIntStateOf(0) }
+    var shotsHit by remember { mutableIntStateOf(0) }
+    var headshotCount by remember { mutableIntStateOf(0) }
+    var totalDamageDealt by remember { mutableIntStateOf(0) }
+    var currentStreak by remember { mutableIntStateOf(0) }
+    var bestStreak by remember { mutableIntStateOf(0) }
+    var streakBannerText by remember { mutableStateOf<String?>(null) }
+    var empReady by remember { mutableStateOf(false) }
     var outcomeRecorded by remember { mutableStateOf(false) }
     var damageFlash by remember { mutableFloatStateOf(0f) }
     var damageDirDeg by remember { mutableFloatStateOf(0f) }
     var damageDirAlpha by remember { mutableFloatStateOf(0f) }
     var shakeIntensity by remember { mutableFloatStateOf(0f) }
     var lastAttackerLabel by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(streakBannerText) {
+        if (streakBannerText != null) {
+            delay(2800L)
+            streakBannerText = null
+        }
+    }
 
     // Tactical Gadgets: Flashbang & Energy Shield
     var flashCooldownSec by remember { mutableIntStateOf(0) }
@@ -369,12 +400,8 @@ fun PvpArenaScreen(
     var healEndsAtMs by remember { mutableStateOf(0L) }
     val isHealingLocked = healRemainingSec > 0
 
-    // Weapon state with Gunsmith Loadout applied
-    val baseWeapon = remember(initialWeaponId) { WeaponArsenal.byId(initialWeaponId) }
-    val currentWeapon = remember(baseWeapon, loadout) { loadout.applyTo(baseWeapon) }
     var ammo by remember(currentWeapon.id) { mutableIntStateOf(currentWeapon.magazineSize) }
     var isReloading by remember { mutableStateOf(false) }
-    var isAds by remember { mutableStateOf(false) }
     var isAutoFiring by remember { mutableStateOf(false) }
     var lastShotAt by remember { mutableStateOf(0L) }
     var recoilAmount by remember { mutableFloatStateOf(0f) }
@@ -446,6 +473,7 @@ fun PvpArenaScreen(
                         if (myHp <= 0) {
                             alive = false
                             deaths += 1L
+                            currentStreak = 0
                             respawnSec = 3; shieldActiveMs = 0L; shieldHp = 0
                             healRemainingSec = 0
                             healEndsAtMs = 0L
@@ -597,6 +625,7 @@ fun PvpArenaScreen(
     var lockedTarget: Triple<RoomPlayerState, Boolean, Float>? = null
     for (face in displayTrackedFaces) {
         val faceUid = face.uid ?: continue
+        if (TeamUtils.isTeammate(room, myUid, faceUid)) continue
         val peer = opponents.firstOrNull { it.first == faceUid }?.second
             ?: RoomPlayerState(userId = faceUid, displayName = face.displayName, hp = face.hp, maxHp = face.maxHp, alive = face.alive, shieldActive = face.shieldActive)
         if (!peer.alive) continue
@@ -607,7 +636,7 @@ fun PvpArenaScreen(
     }
     if (lockedTarget == null) {
         for ((_, peer, anchorYaw) in opponents) {
-            if (!peer.alive) continue
+            if (!peer.alive || TeamUtils.isTeammate(room, myUid, peer.userId)) continue
             val dYaw = SpatialOrientationEngine.shortestAngleDelta(orientation.yawDeg, anchorYaw)
             val dPitch = (peer.pitchDeg.toFloat() * 0.25f) - orientation.pitchDeg
             if (abs(dYaw) <= 9.5f && abs(dPitch) <= 22f) {
@@ -643,8 +672,22 @@ fun PvpArenaScreen(
         shakeIntensity = 7f
         soundFx.playFlashbang()
         opponents.forEach { (uid, peer, _) ->
-            if (peer.alive) {
+            if (peer.alive && !TeamUtils.isTeammate(room, myUid, uid)) {
                 onFireFlashbang(uid, currentWeapon.id)
+            }
+        }
+    }
+
+    fun triggerEmpStreak() {
+        if (!alive || !empReady || room.status != RoomStatus.PLAYING.name) return
+        empReady = false
+        sendFlashPulseAlpha = 0.65f
+        shakeIntensity = 11f
+        soundFx.playFlashbang()
+        streakBannerText = "⚡ تم إطلاق نبضة EMP على جميع الخصوم!"
+        opponents.forEach { (uid, peer, _) ->
+            if (peer.alive && !TeamUtils.isTeammate(room, myUid, uid)) {
+                onFireFlashbang(uid, "EMP")
             }
         }
     }
@@ -702,6 +745,7 @@ fun PvpArenaScreen(
         }
         lastShotAt = now
         ammo = (ammo - 1).coerceAtLeast(0)
+        shotsFired += 1
         recoilAmount = (recoilAmount + currentWeapon.recoilKick * 0.42f).coerceAtMost(1f)
         muzzleFlash = 1f
         tracerAlpha = 1f
@@ -714,12 +758,15 @@ fun PvpArenaScreen(
             val rawDmg = (currentWeapon.damage * (if (isHeadshot) currentWeapon.headshotMultiplier else 1f))
                 .roundToInt()
                 .coerceIn(5, 140)
+            shotsHit += 1
+            totalDamageDealt += rawDmg
             hitMarker = 1f
             isHeadshotHit = isHeadshot
             soundFx.playHitMarker(isHeadshot)
             onFireHit(peer.userId, currentWeapon.id, isHeadshot, rawDmg.toLong())
             matchScore += if (isHeadshot) 35L else 15L
             if (isHeadshot) {
+                headshotCount += 1
                 showHeadshotBanner = true
                 soundFx.playHeadshotKill()
             }
@@ -734,6 +781,18 @@ fun PvpArenaScreen(
                 kills += 1
                 matchPoints += 1L
                 matchScore += 100L
+                currentStreak += 1
+                if (currentStreak > bestStreak) bestStreak = currentStreak
+                if (currentStreak == 3) {
+                    shieldActiveMs = 5000L
+                    shieldHp = 60
+                    streakBannerText = "🔥 سلسلة 3! تم تفعيل درع سريع!"
+                    soundFx.playShieldActivate()
+                } else if (currentStreak == 5) {
+                    empReady = true
+                    streakBannerText = "⚡ سلسلة 5! نبضة EMP جاهزة!"
+                    soundFx.playHeadshotKill()
+                }
                 killFeed.add(
                     KillFeedEntry(
                         id = now,
@@ -763,6 +822,16 @@ fun PvpArenaScreen(
         }
     }
 
+    // Optional Pro Auto-Fire when locked onto opponent face or body
+    val hasPvpLockNow = lockedTarget != null
+    LaunchedEffect(proControls.autoFireOnLock, hasPvpLockNow, isHealingLocked, isReloading, alive, room.status) {
+        if (!proControls.autoFireOnLock) return@LaunchedEffect
+        while (room.status == RoomStatus.PLAYING.name && alive && !isHealingLocked && !isReloading && lockedTarget != null) {
+            fireShot()
+            delay(currentWeapon.fireRateMs.coerceAtLeast(100L))
+        }
+    }
+
     val matchFinished = room.status == RoomStatus.FINISHED.name
     LaunchedEffect(matchFinished) {
         if (matchFinished && !outcomeRecorded) {
@@ -781,11 +850,16 @@ fun PvpArenaScreen(
     val shakeX = if (shakeIntensity > 0.3f) ((Random.nextFloat() - 0.5f) * shakeIntensity * 2f).roundToInt() else 0
     val shakeY = if (shakeIntensity > 0.3f) ((Random.nextFloat() - 0.5f) * shakeIntensity * 2f).roundToInt() else 0
 
-    val radarBlips = opponents.filter { it.second.alive }.map { (_, peer, anchorYaw) ->
+    val radarBlips = opponents.filter { it.second.alive }.map { (uid, peer, anchorYaw) ->
+        val isMate = TeamUtils.isTeammate(room, myUid, uid)
         RadarBlip(
             relYawDeg = SpatialOrientationEngine.shortestAngleDelta(orientation.yawDeg, anchorYaw),
-            color = if (peer.shieldActive) ElectricCyan else CrimsonAlert,
-            sizePx = 6.5f
+            color = when {
+                isMate -> EmeraldHeal
+                peer.shieldActive -> ElectricCyan
+                else -> CrimsonAlert
+            },
+            sizePx = if (currentStreak >= 3) 8f else 6.5f
         )
     }
 
@@ -1020,14 +1094,32 @@ fun PvpArenaScreen(
                         Text("وفيات", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                         Text("$deaths", style = MaterialTheme.typography.labelMedium, color = CrimsonAlert)
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("النقاط", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                            room.memberUids.map { uid -> peerStates[uid] ?: RoomPlayerState(userId = uid, displayName = if (uid == myUid) "أنت" else "خصم") }
-                                .sortedByDescending { if (it.userId == myUid) matchPoints else it.score }
-                                .forEach { player ->
-                                    Text("${player.displayName}: ${if (player.userId == myUid) matchPoints else player.score}", style = MaterialTheme.typography.labelSmall, color = if (player.userId == myUid) ElectricCyan else Color.White)
-                                }
-                    }
+                        if (isTeamMode) {
+                            val alphaKills = room.memberUids
+                                .filter { TeamUtils.teamForMember(room, it) == TeamSide.ALPHA }
+                                .sumOf { if (it == myUid) kills else (peerStates[it]?.kills ?: 0L) }
+                            val bravoKills = room.memberUids
+                                .filter { TeamUtils.teamForMember(room, it) == TeamSide.BRAVO }
+                                .sumOf { if (it == myUid) kills else (peerStates[it]?.kills ?: 0L) }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("الفرق (${myTeam.arabicLabel})", style = MaterialTheme.typography.labelSmall, color = myTeam.color)
+                                Text(
+                                    "أزرق $alphaKills - $bravoKills أحمر",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        } else {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("النقاط", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                room.memberUids.map { uid -> peerStates[uid] ?: RoomPlayerState(userId = uid, displayName = if (uid == myUid) "أنت" else "خصم") }
+                                    .sortedByDescending { if (it.userId == myUid) matchPoints else it.score }
+                                    .forEach { player ->
+                                        Text("${player.displayName}: ${if (player.userId == myUid) matchPoints else player.score}", style = MaterialTheme.typography.labelSmall, color = if (player.userId == myUid) ElectricCyan else Color.White)
+                                    }
+                            }
+                        }
                 }
             }
 
@@ -1046,6 +1138,25 @@ fun PvpArenaScreen(
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(top = 92.dp, end = 14.dp)
             )
+        }
+
+        streakBannerText?.let { sb ->
+            Surface(
+                color = GoldRank.copy(alpha = 0.25f),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.5.dp, GoldRank),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 148.dp)
+            ) {
+                Text(
+                    sb,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = GoldRank,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
         }
 
         val identifiedState = identifiedUid?.let { peerStates[it] }; if (identifiedState != null) { Surface(modifier = Modifier.align(Alignment.TopCenter).padding(top = 108.dp), shape = RoundedCornerShape(12.dp), color = Color(0xCC0B2A1A), border = BorderStroke(1.dp, Color(0xFF35E0A1))) { Text("🎯 تم التعرف: ${identifiedState.displayName} • HP ${identifiedState.hp.coerceAtLeast(0)} • ${(identifiedConfidence * 100).roundToInt()}%", modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) } }; lastAttackerLabel?.let { lbl ->
@@ -1120,14 +1231,32 @@ fun PvpArenaScreen(
             }
         }
 
-        // Left controls: Gadgets (Flashbang + Shield) + 7s Heal Lock button + Reload + Emotes
+        // Left controls: Gadgets (Flashbang + Shield + EMP Streak) + 7s Heal Lock button + Reload + Emotes
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = 18.dp, bottom = 18.dp),
+                .padding(start = 18.dp, bottom = 18.dp)
+                .alpha(proControls.hudOpacity),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (empReady) {
+                Surface(
+                    color = GoldRank.copy(alpha = 0.30f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, GoldRank),
+                    modifier = Modifier.clickable { triggerEmpStreak() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Default.FlashOn, contentDescription = "EMP", tint = GoldRank, modifier = Modifier.size(18.dp))
+                        Text("إطلاق EMP (سلسلة 5)", style = MaterialTheme.typography.labelSmall, color = GoldRank, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             // Tactical Gadgets row
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
@@ -1243,7 +1372,8 @@ fun PvpArenaScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(end = 20.dp, bottom = 18.dp),
+                .padding(end = 20.dp, bottom = 18.dp)
+                .alpha(proControls.hudOpacity),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -1329,25 +1459,28 @@ fun PvpArenaScreen(
             }
         }
 
-        // Match Finished Overlay with Quick Rematch button
+        // Match Finished Overlay with Victory Snapshot Card + Share + Quick Rematch
         if (matchFinished) {
             val won = room.winnerUid == myUid
+            val accuracyPct = if (shotsFired > 0) ((shotsHit * 100f) / shotsFired).roundToInt() else 0
+            val titleText = if (won) "انتصار ساحق!" else "انتهت المواجهة"
             Box(
-                modifier = Modifier.fillMaxSize().background(VoidNavy.copy(alpha = 0.85f)),
+                modifier = Modifier.fillMaxSize().background(VoidNavy.copy(alpha = 0.86f)),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
                     color = TacticalSurface,
                     shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(2.dp, if (won) GoldRank else CrimsonAlert)
+                    border = BorderStroke(2.dp, if (won) GoldRank else CrimsonAlert),
+                    modifier = Modifier.padding(20.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(28.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            if (won) "انتصار ساحق!" else "انتهت المواجهة",
+                            titleText,
                             style = MaterialTheme.typography.headlineMedium,
                             color = if (won) GoldRank else ElectricCyan
                         )
@@ -1356,14 +1489,39 @@ fun PvpArenaScreen(
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White
                         )
-                        Text(
-                            "إقصاءاتك: $kills | وفيات: $deaths",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondary
+                        VictoryStatsRow(
+                            stats = listOf(
+                                SnapshotStat("إقصاء", "$kills", GoldRank),
+                                SnapshotStat("وفيات", "$deaths", CrimsonAlert),
+                                SnapshotStat("الرأس", "$headshotCount", WarningAmber),
+                                SnapshotStat("الدقة", "$accuracyPct%", EmeraldHeal),
+                                SnapshotStat("أعلى سلسلة", "$bestStreak", ElectricCyan)
+                            )
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(onClick = onLeave) {
                                 Text("العودة للوبي")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    VictorySnapshotSharer.shareCard(
+                                        context = context,
+                                        title = titleText,
+                                        subtitle = "الغرفة ${room.roomCode} • ${room.winnerName}",
+                                        stats = listOf(
+                                            "إقصاء" to "$kills",
+                                            "هيدشوت" to "$headshotCount",
+                                            "الدقة" to "$accuracyPct%",
+                                            "الضرر" to "$totalDamageDealt"
+                                        ),
+                                        accentHex = if (won) 0xFFFFD54F.toInt() else 0xFF00E5FF.toInt()
+                                    )
+                                },
+                                border = BorderStroke(1.dp, ElectricCyan)
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("مشاركة", color = ElectricCyan)
                             }
                             Button(
                                 onClick = onRematch,
