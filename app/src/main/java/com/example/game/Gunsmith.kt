@@ -79,12 +79,13 @@ data class GunsmithLoadout(
     val skin: WeaponSkin = WeaponSkin.DEFAULT,
     val optic: WeaponOptic = WeaponOptic.STANDARD,
     val barrel: WeaponBarrel = WeaponBarrel.STANDARD,
-    val laser: WeaponLaser = WeaponLaser.OFF
+    val laser: WeaponLaser = WeaponLaser.OFF,
+    val upgradeLevel: Int = 0
 ) {
     fun applyTo(base: WeaponSpec): WeaponSpec {
         val accent = skin.accentOverride ?: base.accentColor
         return base.copy(
-            damage = (base.damage + barrel.damageBonus).coerceAtLeast(8),
+            damage = if (base.category == WeaponCategory.SNIPER) (base.damageAtUpgradeLevel(upgradeLevel) + barrel.damageBonus).coerceAtLeast(1) else (base.damageAtUpgradeLevel(upgradeLevel) + barrel.damageBonus).coerceIn(5, 10),
             recoilKick = (base.recoilKick * barrel.recoilMultiplier).coerceAtLeast(0.18f),
             spreadDeg = (base.spreadDeg * laser.spreadMultiplier).coerceAtLeast(0.08f),
             adsZoom = (base.adsZoom + optic.bonusAdsZoom).coerceAtMost(3.2f),
