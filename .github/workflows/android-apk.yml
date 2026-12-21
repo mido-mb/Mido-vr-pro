@@ -152,16 +152,16 @@ jobs:
             "" \
             "Firebase: $FIREBASE_NOTE" \
             "" \
-            "## What's New
-                - تحديد الوجه المباشر في الأونلاين: عند توجيه الكاميرا نحو خصمك يحدد الهاتف وجهه بعلامات ومعالم دقيقة مع شريط دمه
-                - قفل تلقائي على الوجه وإطلاق النار عليه لإنقاص دمه فوراً حتى الإقصاء والخسارة
-                - تحسين تتبع الوجه في مواجهات 1 ضد 1 مع إظهار مقدار الضرر بجانب الوجه
-                - Leaderboard now syncs to the MIDO STUDIO website (display name + score only)
-                - شاشة تحديث كاملة عند الدخول عند توفر إصدار جديد
-                - قسم ما الجديد؟ يعرض تغييرات الإصدار الجديد
-                - زر التحديث أسفل قسم ما الجديد؟ للتنزيل والتثبيت داخل التطبيق
-                - new app icon and name, smart evading/strafing drones, shield HP pool, rotating daily challenges, leaderboard, smoother movement, accurate aim assist and vibration feedback. and forced in-app update when a new version is published. Previous update: drones stay anchored to their specific wall spot using the real camera field of view and stabilized sensors, plus a labeled WEAPON button to change weapon in every mode. Earlier: wall-anchored drones, on-device AI body identification, one firing line, private self photos with a separate public profile. Interface unchanged." \
-                  > release-notes.md
+            "## What's New" \
+            "- تحديد الوجه المباشر في الأونلاين: عند توجيه الكاميرا نحو خصمك يحدد الهاتف وجهه بعلامات ومعالم دقيقة مع شريط دمه" \
+            "- قفل تلقائي على الوجه وإطلاق النار عليه لإنقاص دمه فوراً حتى الإقصاء والخسارة" \
+            "- تحسين تتبع الوجه في مواجهات 1 ضد 1 مع إظهار مقدار الضرر بجانب الوجه" \
+            "- Leaderboard now syncs to the MIDO STUDIO website (display name + score only)" \
+            "- شاشة تحديث كاملة عند الدخول عند توفر إصدار جديد" \
+            "- قسم ما الجديد؟ يعرض تغييرات الإصدار الجديد" \
+            "- زر التحديث أسفل قسم ما الجديد؟ للتنزيل والتثبيت داخل التطبيق" \
+            "- new app icon and name, smart evading/strafing drones, shield HP pool, rotating daily challenges, leaderboard, smoother movement, accurate aim assist and vibration feedback. and forced in-app update when a new version is published. Previous update: drones stay anchored to their specific wall spot using the real camera field of view and stabilized sensors, plus a labeled WEAPON button to change weapon in every mode. Earlier: wall-anchored drones, on-device AI body identification, one firing line, private self photos with a separate public profile. Interface unchanged." \
+            > release-notes.md
           cat release-notes.md
 
       - name: Upload APK artifact
