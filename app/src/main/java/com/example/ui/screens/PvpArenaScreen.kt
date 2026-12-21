@@ -192,8 +192,8 @@ fun PvpArenaScreen(
     var blindOverlayAlpha by remember { mutableFloatStateOf(0f) }
     var sendFlashPulseAlpha by remember { mutableFloatStateOf(0f) }
     var shieldActiveMs by remember { mutableLongStateOf(0L) }
-    var shieldCooldownSec by remember { mutableIntStateOf(0) }
-    val isShieldActive = shieldActiveMs > 0L
+    var shieldCooldownSec by remember { mutableIntStateOf(0) }; var shieldHp by remember { mutableIntStateOf(0) }; var shieldVisualAlpha by remember { mutableFloatStateOf(0f) }
+    val isShieldActive = shieldActiveMs > 0L && shieldHp > 0
 
     // Quick Tactical Emotes
     var showEmoteBar by remember { mutableStateOf(false) }
@@ -270,11 +270,11 @@ fun PvpArenaScreen(
                         soundFx.playFlashbang()
                     } else {
                         val rawDmg = hit.damage.toInt()
-                        val effectiveDmg = if (isShieldActive) (rawDmg * 0.35f).roundToInt().coerceAtLeast(1) else rawDmg
+                        val shieldUp = shieldActiveMs > 0L && shieldHp > 0; val absorbed = if (shieldUp) minOf(shieldHp, rawDmg) else 0; if (absorbed > 0) { shieldHp -= absorbed; if (shieldHp <= 0) { shieldHp = 0; shieldActiveMs = 0L } }; val effectiveDmg = rawDmg - absorbed
                         myHp = (myHp - effectiveDmg).coerceAtLeast(0)
-                        damageFlash = if (isShieldActive) 0.45f else 1f
-                        shakeIntensity = if (isShieldActive) 5f else 13f
-                        lastAttackerLabel = if (isShieldActive) {
+                        damageFlash = if (absorbed > 0) 0.45f else 1f
+                        shakeIntensity = if (absorbed > 0) 5f else 13f
+                        lastAttackerLabel = if (absorbed > 0) {
                             "${hit.attackerName} -$effectiveDmg (درع)"
                         } else {
                             "${hit.attackerName} -$effectiveDmg"
@@ -283,7 +283,7 @@ fun PvpArenaScreen(
                         if (myHp <= 0) {
                             alive = false
                             deaths += 1L
-                            respawnSec = 3
+                            respawnSec = 3; shieldActiveMs = 0L; shieldHp = 0
                             healRemainingSec = 0
                             healEndsAtMs = 0L
                             killFeed.add(
@@ -364,7 +364,7 @@ fun PvpArenaScreen(
                 kills,
                 deaths,
                 matchScore,
-                isShieldActive,
+                (shieldActiveMs > 0L && shieldHp > 0),
                 myQuickEmote,
                 myEmoteAtMs
             )
@@ -389,7 +389,7 @@ fun PvpArenaScreen(
             if (sendFlashPulseAlpha > 0f) sendFlashPulseAlpha = (sendFlashPulseAlpha - 0.12f).coerceAtLeast(0f)
             if (blindOverlayAlpha > 0f) blindOverlayAlpha = (blindOverlayAlpha - 0.017f).coerceAtLeast(0f) // ~3s fade
             if (shakeIntensity > 0f) shakeIntensity = (shakeIntensity - 2.2f).coerceAtLeast(0f)
-            if (shieldActiveMs > 0L) shieldActiveMs = (shieldActiveMs - dt).coerceAtLeast(0L)
+            if (shieldActiveMs > 0L) { shieldActiveMs = (shieldActiveMs - dt).coerceAtLeast(0L); if (shieldActiveMs == 0L) shieldHp = 0 }; val shieldTargetAlpha = if (shieldActiveMs > 0L && shieldHp > 0) 1f else 0f; val shieldFadeStep = (dt / 350f).coerceIn(0f, 1f); shieldVisualAlpha = if (shieldVisualAlpha < shieldTargetAlpha) minOf(shieldTargetAlpha, shieldVisualAlpha + shieldFadeStep) else maxOf(shieldTargetAlpha, shieldVisualAlpha - shieldFadeStep)
         }
     }
 
@@ -440,8 +440,8 @@ fun PvpArenaScreen(
     }
 
     fun triggerShield() {
-        if (!alive || shieldCooldownSec > 0 || isShieldActive) return
-        shieldActiveMs = 4500L
+        if (!alive || shieldCooldownSec > 0 || isShieldActive || room.status != RoomStatus.PLAYING.name) return
+        shieldActiveMs = 4500L; shieldHp = 60
         shieldCooldownSec = 18
         soundFx.playShieldActivate()
         onSyncTelemetry(
@@ -476,7 +476,7 @@ fun PvpArenaScreen(
             kills,
             deaths,
             matchScore,
-            isShieldActive,
+            (shieldActiveMs > 0L && shieldHp > 0),
             text,
             now
         )
@@ -513,7 +513,7 @@ fun PvpArenaScreen(
                 showHeadshotBanner = true
                 soundFx.playHeadshotKill()
             }
-            val estDmg = if (peer.shieldActive) (rawDmg * 0.35f).roundToInt() else rawDmg
+            val estDmg = if (peer.shieldActive) (rawDmg - 60).coerceAtLeast(0) else rawDmg
             if (peer.hp - estDmg <= 0) {
                 kills += 1L
                 matchScore += 100L
@@ -578,7 +578,7 @@ fun PvpArenaScreen(
             .background(VoidNavy)
             .offset { IntOffset(shakeX, shakeY) }
             .then(
-                if (isShieldActive) Modifier.border(4.dp, ElectricCyan.copy(alpha = 0.72f))
+                if (shieldVisualAlpha > 0.01f) Modifier.border(4.dp, ElectricCyan.copy(alpha = 0.72f * shieldVisualAlpha))
                 else Modifier
             )
             .pointerInput(Unit) {
@@ -687,11 +687,11 @@ fun PvpArenaScreen(
             )
         }
 
-        if (isShieldActive) {
+        if (shieldVisualAlpha > 0.01f) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(ElectricCyan.copy(alpha = 0.08f))
+                    .background(Brush.radialGradient(listOf(Color.Transparent, ElectricCyan.copy(alpha = 0.22f * shieldVisualAlpha))))
             )
         }
 
@@ -748,7 +748,7 @@ fun PvpArenaScreen(
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).width(130.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
-                                if (isShieldActive) "SHIELD+HP" else "HP",
+                                if (isShieldActive) "SHIELD $shieldHp (${(shieldActiveMs / 1000L) + 1}s)" else "HP",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isShieldActive) ElectricCyan else TextSecondary
                             )
@@ -762,7 +762,7 @@ fun PvpArenaScreen(
                             progress = { myHp / 100f },
                             color = if (isHealingLocked) EmeraldHeal else if (myHp <= 30) CrimsonAlert else ElectricCyan,
                             trackColor = VoidNavy,
-                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))
+                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))); if (isShieldActive) LinearProgressIndicator(progress = { shieldHp / 60f }, color = ElectricCyan, trackColor = VoidNavy, modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))
                         )
                     }
                 }
