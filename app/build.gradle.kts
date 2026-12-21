@@ -89,7 +89,7 @@ dependencies {
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.camera.camera2)
   implementation(libs.androidx.camera.core)
-  implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+  implementation("com.google.mlkit:pose-detection:18.0.0-beta5"); implementation("com.google.mlkit:face-detection:16.1.7")
   implementation(libs.androidx.camera.lifecycle)
   implementation(libs.androidx.camera.view)
   implementation(libs.androidx.compose.material.icons.core)
