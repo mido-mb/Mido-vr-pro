@@ -153,6 +153,7 @@ jobs:
             "Firebase: $FIREBASE_NOTE" \
             "" \
             "## What's New
+- Leaderboard now syncs to the MIDO STUDIO website (display name + score only)
                 - شاشة تحديث كاملة عند الدخول عند توفر إصدار جديد
                 - قسم ما الجديد؟ يعرض تغييرات الإصدار الجديد
                 - زر التحديث أسفل قسم ما الجديد؟ للتنزيل والتثبيت داخل التطبيق
