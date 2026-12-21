@@ -42,7 +42,7 @@ service cloud.firestore {
         (!('facePhotoBase64' in data) || (data.facePhotoBase64 is string && data.facePhotoBase64.size() <= 120000)) &&
         (!('bodyIdSignature' in data) || (data.bodyIdSignature is string && data.bodyIdSignature.size() <= 32)) &&
         (!('bodyBounds' in data) || (data.bodyBounds is string && data.bodyBounds.size() <= 120)) &&
-        (!('faceTemplate' in data) || (data.faceTemplate is string && data.faceTemplate.size() == 0)) && data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 100000000 &&
+        (!('faceTemplate' in data) || (data.faceTemplate is string && data.faceTemplate.size() <= 12000)) && data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 100000000 &&
         (!('faceTemplate' in data) || (data.faceTemplate is string && data.faceTemplate.size() <= 12000)) && data.droneHighScore is int && data.droneHighScore >= 0 && data.droneHighScore <= 10000000 &&
         data.pvpKills is int && data.pvpKills >= 0 && data.pvpKills <= 1000000 &&
         data.pvpDeaths is int && data.pvpDeaths >= 0 && data.pvpDeaths <= 1000000 &&
