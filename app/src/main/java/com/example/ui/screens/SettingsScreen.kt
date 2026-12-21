@@ -78,7 +78,7 @@ fun SettingsScreen(
     isBusy: Boolean,
     onSaveSettings: (displayName: String, invertGyro: Boolean, sensitivity: Double, sound: Boolean, haptics: Boolean) -> Unit,
     onSaveBodyPhoto: (String) -> Unit,
-    onSaveFacePhoto: (String) -> Unit,
+    onSaveFacePhoto: (String) -> Unit, onRegisterFace: () -> Unit = {}, onDeleteFaceRegistration: () -> Unit = {},
     onCheckUpdates: () -> Unit,
     onPublishUpdate: (versionCode: Long, versionName: String, changelog: String, url: String, mandatory: Boolean) -> Unit,
     onSignOut: () -> Unit
@@ -131,7 +131,7 @@ fun SettingsScreen(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)) { Column(Modifier.fillMaxWidth().background(TacticalSurface, RoundedCornerShape(12.dp)).padding(12.dp)) { Text(if (profile.faceTemplate.isBlank()) "تسجيل الوجه: غير مسجّل" else "تسجيل الوجه: مسجّل ✓", color = ElectricCyan, fontWeight = FontWeight.Bold); Text("صورتك خاصة بك وحدك ولا تظهر للآخرين؛ يُشارك قالب رقمي فقط مع لاعبي الغرفة للتعرف عليك في المباراة.", color = TextSecondary); Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Button(onClick = onRegisterFace) { Text(if (profile.faceTemplate.isBlank()) "تسجيل وجهي" else "إعادة تسجيل الوجه") }; if (profile.faceTemplate.isNotBlank()) OutlinedButton(onClick = onDeleteFaceRegistration) { Text("حذف التسجيل", color = CrimsonAlert) } } } } Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Left: Body & Face Photo Identity Card
             Surface(
@@ -142,8 +142,8 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("صورة الجسم والوجه (تظهر للخصوم)", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { Column(Modifier.fillMaxWidth().background(TacticalSurface, RoundedCornerShape(12.dp)).padding(12.dp)) { Text(if (profile.faceTemplate.isBlank()) "تسجيل الوجه: غير مسجّل" else "تسجيل الوجه: مسجّل ✓", color = ElectricCyan, fontWeight = FontWeight.Bold); Text("صورتك خاصة بك وحدك ولا تظهر للآخرين؛ يُشارك قالب رقمي فقط مع لاعبي الغرفة للتعرف عليك في المباراة.", color = TextSecondary); Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Button(onClick = onRegisterFace) { Text(if (profile.faceTemplate.isBlank()) "تسجيل وجهي" else "إعادة تسجيل الوجه") }; if (profile.faceTemplate.isNotBlank()) OutlinedButton(onClick = onDeleteFaceRegistration) { Text("حذف التسجيل", color = CrimsonAlert) } } } } Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ) { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(
                                 modifier = Modifier
                                     .size(width = 88.dp, height = 116.dp)
@@ -169,7 +169,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ) { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(
                                 modifier = Modifier
                                     .size(88.dp)

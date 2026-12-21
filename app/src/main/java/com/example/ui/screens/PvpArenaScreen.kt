@@ -115,7 +115,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import com.example.data.hideFaceInBodyPhoto
-import com.example.data.bodySignature
+import com.example.data.bodySignature; import com.example.data.bodySignatureSimilarity; import com.example.face.FaceIdentity; import androidx.camera.core.ImageAnalysis; import com.google.mlkit.vision.common.InputImage; import com.google.mlkit.vision.face.FaceDetection; import com.google.mlkit.vision.face.FaceDetectorOptions; import java.util.concurrent.Executors; import android.util.Base64; import java.io.ByteArrayOutputStream; import android.graphics.Bitmap
 
 @Composable
 fun PvpArenaScreen(
@@ -149,9 +149,9 @@ fun PvpArenaScreen(
     onFinishMatch: (winnerUid: String, winnerName: String) -> Unit,
     onRecordOutcome: (kills: Long, deaths: Long, won: Boolean) -> Unit,
     onRematch: () -> Unit = {},
-    onLeave: () -> Unit
+    onFaceTemplateUpdated: (String) -> Unit = {}, onLeave: () -> Unit
 ) {
-    BackHandler { onLeave() }
+    BackHandler { onLeave() }; var identifiedUid by remember { mutableStateOf<String?>(null) }; var identifiedConfidence by remember { mutableFloatStateOf(0f) }; var latestPeerStates by remember { mutableStateOf(peerStates) }; LaunchedEffect(peerStates) { latestPeerStates = peerStates }; val faceVotes = remember { mutableListOf<String>() }; val localFaceTemplates = remember { mutableMapOf<String, String>() }; var lastFaceMatchAt by remember { mutableStateOf(0L) }; var lastFaceAnalyzeAt by remember { mutableStateOf(0L) }; var lastBodySigAt by remember { mutableStateOf(0L) }; var liveBodySig by remember { mutableStateOf("") }; var selfTemplateUpdated by remember { mutableStateOf(false) }; val faceDetector = remember { FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE).setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL).setContourMode(FaceDetectorOptions.CONTOUR_MODE_ALL).setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL).setMinFaceSize(0.12f).build()) }; val faceExecutor = remember { Executors.newSingleThreadExecutor() }; DisposableEffect(faceDetector) { onDispose { faceDetector.close(); faceExecutor.shutdown() } }; val faceAnalysis = remember { ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build().also { useCase -> useCase.setAnalyzer(faceExecutor) { proxy -> val now = System.currentTimeMillis(); val media = proxy.image; if (media == null || now - lastFaceAnalyzeAt < 180L) { proxy.close() } else { lastFaceAnalyzeAt = now; if (now - lastBodySigAt > 1200L) { lastBodySigAt = now; try { val bmp = proxy.toBitmap(); val scaled = Bitmap.createScaledBitmap(bmp, 160, (160f * bmp.height / bmp.width.coerceAtLeast(1)).toInt().coerceAtLeast(1), true); val out = ByteArrayOutputStream(); scaled.compress(Bitmap.CompressFormat.JPEG, 50, out); liveBodySig = bodySignature(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)) } catch (_: Exception) { } }; val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees); faceDetector.process(input).addOnSuccessListener { faces -> val candidates = latestPeerStates.filter { it.key != myUid && it.value.alive && (localFaceTemplates[it.key] ?: it.value.faceTemplate).isNotBlank() }.mapValues { localFaceTemplates[it.key] ?: it.value.faceTemplate }; val bodyBoost = if (liveBodySig.isBlank()) emptyMap() else candidates.keys.associateWith { bodySignatureSimilarity(liveBodySig, latestPeerStates[it]?.bodyIdSignature ?: "").toFloat() }; val best = faces.mapNotNull { face -> FaceIdentity.template(face)?.let { t -> FaceIdentity.identify(t, candidates, bodyBoost)?.let { m -> m to t } } }.maxByOrNull { it.first.confidence }; if (best != null) { faceVotes.add(best.first.uid); while (faceVotes.size > 5) faceVotes.removeAt(0); if (faceVotes.count { it == best.first.uid } >= 3) { identifiedUid = best.first.uid; identifiedConfidence = best.first.confidence; lastFaceMatchAt = System.currentTimeMillis(); if (best.first.confidence >= 0.78f) { candidates[best.first.uid]?.let { localFaceTemplates[best.first.uid] = FaceIdentity.blend(it, best.second, 0.05f) } } }; val myTemplate = latestPeerStates[myUid]?.faceTemplate ?: ""; if (!selfTemplateUpdated && myTemplate.isNotBlank()) { val selfMatch = FaceIdentity.identify(best.second, mapOf(myUid to myTemplate)); if (selfMatch != null && selfMatch.distance < 0.05f && selfMatch.confidence > 0.70f) { selfTemplateUpdated = true; onFaceTemplateUpdated(FaceIdentity.blend(myTemplate, best.second, 0.05f)) } } } else { faceVotes.add(""); while (faceVotes.size > 5) faceVotes.removeAt(0); if (System.currentTimeMillis() - lastFaceMatchAt > 2500L) identifiedUid = null } }.addOnCompleteListener { proxy.close() } } } } }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -199,12 +199,12 @@ fun PvpArenaScreen(
     // Quick Tactical Emotes
     var showEmoteBar by remember { mutableStateOf(false) }
     var myQuickEmote by remember { mutableStateOf("") }
-    var myEmoteAtMs by remember { mutableLongStateOf(0L) }
+    var myEmoteAtMs by remember { mutableStateOf(0L) }
     var lastSeenEmoteTimestamps by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
 
     // Strict 7-second healing fire lock
     var healRemainingSec by remember { mutableIntStateOf(0) }
-    var healEndsAtMs by remember { mutableLongStateOf(0L) }
+    var healEndsAtMs by remember { mutableStateOf(0L) }
     val isHealingLocked = healRemainingSec > 0
 
     // Weapon state with Gunsmith Loadout applied
@@ -214,7 +214,7 @@ fun PvpArenaScreen(
     var isReloading by remember { mutableStateOf(false) }
     var isAds by remember { mutableStateOf(false) }
     var isAutoFiring by remember { mutableStateOf(false) }
-    var lastShotAt by remember { mutableLongStateOf(0L) }
+    var lastShotAt by remember { mutableStateOf(0L) }
     var recoilAmount by remember { mutableFloatStateOf(0f) }
     var muzzleFlash by remember { mutableFloatStateOf(0f) }
     var tracerAlpha by remember { mutableFloatStateOf(0f) }
@@ -594,7 +594,7 @@ fun PvpArenaScreen(
             }
     ) {
         if (hasCamera) {
-            LiveCameraBackground(modifier = Modifier.fillMaxSize())
+            LiveCameraBackground(modifier = Modifier.fillMaxSize(), imageAnalysis = faceAnalysis)
         } else {
             CameraPermissionGateBanner(onRequestPermission = requestCamera)
         }
@@ -618,7 +618,7 @@ fun PvpArenaScreen(
 
                     OpponentBodyCard(
                         peer = peer,
-                        isLocked = lockedTarget?.first?.userId == peer.userId,
+                        isLocked = lockedTarget?.first?.userId == peer.userId, isIdentified = identifiedUid == peer.userId,
                         modifier = Modifier
                             .offset {
                                 IntOffset(
@@ -820,7 +820,7 @@ fun PvpArenaScreen(
             )
         }
 
-        lastAttackerLabel?.let { lbl ->
+        val identifiedState = identifiedUid?.let { peerStates[it] }; if (identifiedState != null) { Surface(modifier = Modifier.align(Alignment.TopCenter).padding(top = 108.dp), shape = RoundedCornerShape(12.dp), color = Color(0xCC0B2A1A), border = BorderStroke(1.dp, Color(0xFF35E0A1))) { Text("🎯 تم التعرف: ${identifiedState.displayName} • HP ${identifiedState.hp.coerceAtLeast(0)} • ${(identifiedConfidence * 100).roundToInt()}%", modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) } }; lastAttackerLabel?.let { lbl ->
             Surface(
                 color = CrimsonAlert.copy(alpha = 0.85f),
                 shape = RoundedCornerShape(12.dp),
@@ -1157,7 +1157,7 @@ fun PvpArenaScreen(
 @Composable
 private fun OpponentBodyCard(
     peer: RoomPlayerState,
-    isLocked: Boolean,
+    isLocked: Boolean, isIdentified: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val bodyBmp = remember(peer.bodyPhotoBase64) { ImageUtils.decodeBase64ToImageBitmap(peer.bodyPhotoBase64) }
@@ -1195,7 +1195,7 @@ private fun OpponentBodyCard(
             border = BorderStroke(1.dp, frameColor)
         ) {
             Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(peer.displayName, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+                Text(if (isIdentified) "🎯 " + peer.displayName else peer.displayName, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
                 LinearProgressIndicator(
                     progress = { hpFrac },
                     color = if (peer.healingActive) EmeraldHeal else CrimsonAlert,

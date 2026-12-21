@@ -8,7 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageCapture
+import androidx.camera.core.*
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -95,7 +95,7 @@ fun rememberCameraPermissionState(): Pair<Boolean, () -> Unit> {
 fun LiveCameraBackground(
     modifier: Modifier = Modifier,
     lensFacing: Int = CameraSelector.LENS_FACING_BACK,
-    imageCapture: ImageCapture? = null, onHorizontalFovDeg: ((Float) -> Unit)? = null
+    imageCapture: ImageCapture? = null, imageAnalysis: ImageAnalysis? = null, onHorizontalFovDeg: ((Float) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -106,7 +106,7 @@ fun LiveCameraBackground(
         }
     }
 
-    DisposableEffect(lensFacing, lifecycleOwner, imageCapture) {
+    DisposableEffect(lensFacing, lifecycleOwner, imageCapture, imageAnalysis) {
         val providerFuture = ProcessCameraProvider.getInstance(context)
         val executor = ContextCompat.getMainExecutor(context)
         var boundProvider: ProcessCameraProvider? = null
@@ -122,9 +122,9 @@ fun LiveCameraBackground(
                     .build()
                 provider.unbindAll()
                 if (imageCapture != null) {
-                    provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
+                    if (imageAnalysis != null) provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, imageAnalysis) else provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
                 } else {
-                    provider.bindToLifecycle(lifecycleOwner, selector, preview)
+                    if (imageAnalysis != null) provider.bindToLifecycle(lifecycleOwner, selector, preview, imageAnalysis) else provider.bindToLifecycle(lifecycleOwner, selector, preview)
                 }
             } catch (_: Exception) {
                 // Gracefully display dark cyber backdrop when camera is absent
