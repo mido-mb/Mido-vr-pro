@@ -115,7 +115,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import com.example.data.hideFaceInBodyPhoto
-import com.example.data.bodySignature; import com.example.data.bodySignatureSimilarity; import com.example.face.FaceIdentity; import androidx.camera.core.ImageAnalysis; import com.google.mlkit.vision.common.InputImage; import com.google.mlkit.vision.face.FaceDetection; import com.google.mlkit.vision.face.FaceDetectorOptions; import java.util.concurrent.Executors; import android.util.Base64; import java.io.ByteArrayOutputStream; import android.graphics.Bitmap
+import com.example.data.bodySignature; import com.example.data.bodySignatureSimilarity; import com.example.face.FaceIdentity; import com.example.ui.components.LiveFaceTargetOverlay; import com.example.ui.components.TrackedFaceMarker; import com.example.ui.components.isCrosshairInsideFace; import androidx.camera.core.ImageAnalysis; import com.google.mlkit.vision.common.InputImage; import com.google.mlkit.vision.face.FaceContour; import com.google.mlkit.vision.face.FaceDetection; import com.google.mlkit.vision.face.FaceDetectorOptions; import com.google.mlkit.vision.face.FaceLandmark; import java.util.concurrent.Executors; import android.util.Base64; import java.io.ByteArrayOutputStream; import android.graphics.Bitmap
 
 @Composable
 fun PvpArenaScreen(
@@ -151,7 +151,169 @@ fun PvpArenaScreen(
     onRematch: () -> Unit = {},
     onFaceTemplateUpdated: (String) -> Unit = {}, onLeave: () -> Unit
 ) {
-    BackHandler { onLeave() }; var identifiedUid by remember { mutableStateOf<String?>(null) }; var identifiedConfidence by remember { mutableFloatStateOf(0f) }; var latestPeerStates by remember { mutableStateOf(peerStates) }; LaunchedEffect(peerStates) { latestPeerStates = peerStates }; val faceVotes = remember { mutableListOf<String>() }; val localFaceTemplates = remember { mutableMapOf<String, String>() }; var lastFaceMatchAt by remember { mutableStateOf(0L) }; var lastFaceAnalyzeAt by remember { mutableStateOf(0L) }; var lastBodySigAt by remember { mutableStateOf(0L) }; var liveBodySig by remember { mutableStateOf("") }; var selfTemplateUpdated by remember { mutableStateOf(false) }; val faceDetector = remember { FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE).setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL).setContourMode(FaceDetectorOptions.CONTOUR_MODE_ALL).setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL).setMinFaceSize(0.12f).build()) }; val faceExecutor = remember { Executors.newSingleThreadExecutor() }; DisposableEffect(faceDetector) { onDispose { faceDetector.close(); faceExecutor.shutdown() } }; val faceAnalysis = remember { ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build().also { useCase -> useCase.setAnalyzer(faceExecutor) { proxy -> val now = System.currentTimeMillis(); val media = proxy.image; if (media == null || now - lastFaceAnalyzeAt < 180L) { proxy.close() } else { lastFaceAnalyzeAt = now; if (now - lastBodySigAt > 1200L) { lastBodySigAt = now; try { val bmp = proxy.toBitmap(); val scaled = Bitmap.createScaledBitmap(bmp, 160, (160f * bmp.height / bmp.width.coerceAtLeast(1)).toInt().coerceAtLeast(1), true); val out = ByteArrayOutputStream(); scaled.compress(Bitmap.CompressFormat.JPEG, 50, out); liveBodySig = bodySignature(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)) } catch (_: Exception) { } }; val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees); faceDetector.process(input).addOnSuccessListener { faces -> val candidates = latestPeerStates.filter { it.key != myUid && it.value.alive && (localFaceTemplates[it.key] ?: it.value.faceTemplate).isNotBlank() }.mapValues { localFaceTemplates[it.key] ?: it.value.faceTemplate }; val bodyBoost = if (liveBodySig.isBlank()) emptyMap() else candidates.keys.associateWith { bodySignatureSimilarity(liveBodySig, latestPeerStates[it]?.bodyIdSignature ?: "").toFloat() }; val best = faces.mapNotNull { face -> FaceIdentity.template(face)?.let { t -> FaceIdentity.identify(t, candidates, bodyBoost)?.let { m -> m to t } } }.maxByOrNull { it.first.confidence }; if (best != null) { faceVotes.add(best.first.uid); while (faceVotes.size > 5) faceVotes.removeAt(0); if (faceVotes.count { it == best.first.uid } >= 3) { identifiedUid = best.first.uid; identifiedConfidence = best.first.confidence; lastFaceMatchAt = System.currentTimeMillis(); if (best.first.confidence >= 0.78f) { candidates[best.first.uid]?.let { localFaceTemplates[best.first.uid] = FaceIdentity.blend(it, best.second, 0.05f) } } }; val myTemplate = latestPeerStates[myUid]?.faceTemplate ?: ""; if (!selfTemplateUpdated && myTemplate.isNotBlank()) { val selfMatch = FaceIdentity.identify(best.second, mapOf(myUid to myTemplate)); if (selfMatch != null && selfMatch.distance < 0.05f && selfMatch.confidence > 0.70f) { selfTemplateUpdated = true; onFaceTemplateUpdated(FaceIdentity.blend(myTemplate, best.second, 0.05f)) } } } else { faceVotes.add(""); while (faceVotes.size > 5) faceVotes.removeAt(0); if (System.currentTimeMillis() - lastFaceMatchAt > 2500L) identifiedUid = null } }.addOnCompleteListener { proxy.close() } } } } }
+    BackHandler { onLeave() }
+    var identifiedUid by remember { mutableStateOf<String?>(null) }
+    var identifiedConfidence by remember { mutableFloatStateOf(0f) }
+    var latestPeerStates by remember { mutableStateOf(peerStates) }
+    var latestRoomMembers by remember { mutableStateOf(room.memberUids) }
+    LaunchedEffect(peerStates) { latestPeerStates = peerStates }
+    LaunchedEffect(room.memberUids) { latestRoomMembers = room.memberUids }
+    var trackedFaces by remember { mutableStateOf<List<TrackedFaceMarker>>(emptyList()) }
+    var lastFaceSeenAtMs by remember { mutableLongStateOf(0L) }
+    var cameraViewW by remember { mutableFloatStateOf(0f) }
+    var cameraViewH by remember { mutableFloatStateOf(0f) }
+    var optimisticPeerHp by remember { mutableStateOf<Map<String, Pair<Long, Long>>>(emptyMap()) } // uid -> (hp, expiresAtMs)
+    var lastKillSentAt by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var lastDamagePop by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(lastDamagePop) {
+        if (lastDamagePop != null) {
+            delay(650L)
+            lastDamagePop = null
+        }
+    }
+    val faceVotes = remember { mutableListOf<String>() }
+    val localFaceTemplates = remember { mutableMapOf<String, String>() }
+    var lastFaceMatchAt by remember { mutableStateOf(0L) }
+    var lastFaceAnalyzeAt by remember { mutableStateOf(0L) }
+    var lastBodySigAt by remember { mutableStateOf(0L) }
+    var liveBodySig by remember { mutableStateOf("") }
+    var selfTemplateUpdated by remember { mutableStateOf(false) }
+    val faceDetector = remember {
+        FaceDetection.getClient(
+            FaceDetectorOptions.Builder()
+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
+                .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
+                .setContourMode(FaceDetectorOptions.CONTOUR_MODE_ALL)
+                .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+                .setMinFaceSize(0.10f)
+                .build()
+        )
+    }
+    val faceExecutor = remember { Executors.newSingleThreadExecutor() }
+    DisposableEffect(faceDetector) { onDispose { faceDetector.close(); faceExecutor.shutdown() } }
+    val faceAnalysis = remember {
+        ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build().also { useCase ->
+                useCase.setAnalyzer(faceExecutor) { proxy ->
+                    val now = System.currentTimeMillis()
+                    val media = proxy.image
+                    if (media == null || now - lastFaceAnalyzeAt < 100L) {
+                        proxy.close()
+                    } else {
+                        lastFaceAnalyzeAt = now
+                        val rotation = proxy.imageInfo.rotationDegrees
+                        val imgW = (if (rotation == 90 || rotation == 270) proxy.height else proxy.width).coerceAtLeast(1)
+                        val imgH = (if (rotation == 90 || rotation == 270) proxy.width else proxy.height).coerceAtLeast(1)
+                        val imgAspect = imgW.toFloat() / imgH.toFloat()
+                        if (now - lastBodySigAt > 1200L) {
+                            lastBodySigAt = now
+                            try {
+                                val bmp = proxy.toBitmap()
+                                val scaled = Bitmap.createScaledBitmap(bmp, 160, (160f * bmp.height / bmp.width.coerceAtLeast(1)).toInt().coerceAtLeast(1), true)
+                                val out = ByteArrayOutputStream()
+                                scaled.compress(Bitmap.CompressFormat.JPEG, 50, out)
+                                liveBodySig = bodySignature(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
+                            } catch (_: Exception) { }
+                        }
+                        val input = InputImage.fromMediaImage(media, rotation)
+                        faceDetector.process(input)
+                            .addOnSuccessListener { faces ->
+                                val candidates = latestPeerStates
+                                    .filter { it.key != myUid && it.value.alive && (localFaceTemplates[it.key] ?: it.value.faceTemplate).isNotBlank() }
+                                    .mapValues { localFaceTemplates[it.key] ?: it.value.faceTemplate }
+                                val bodyBoost = if (liveBodySig.isBlank()) emptyMap() else candidates.keys.associateWith {
+                                    bodySignatureSimilarity(liveBodySig, latestPeerStates[it]?.bodyIdSignature ?: "").toFloat()
+                                }
+                                val livingOpponents = latestRoomMembers.filter { uid ->
+                                    uid != myUid && (latestPeerStates[uid]?.alive ?: true)
+                                }
+                                val singleOpponentUid = if (livingOpponents.size == 1) livingOpponents.first() else null
+                                val landmarkTypes = listOf(
+                                    FaceLandmark.LEFT_EYE, FaceLandmark.RIGHT_EYE, FaceLandmark.NOSE_BASE,
+                                    FaceLandmark.MOUTH_LEFT, FaceLandmark.MOUTH_RIGHT, FaceLandmark.MOUTH_BOTTOM,
+                                    FaceLandmark.LEFT_CHEEK, FaceLandmark.RIGHT_CHEEK
+                                )
+
+                                val markers = faces.map { face ->
+                                    val tmpl = FaceIdentity.template(face)
+                                    val match = if (tmpl != null) FaceIdentity.identify(tmpl, candidates, bodyBoost) else null
+                                    val resolvedUid = match?.uid ?: singleOpponentUid
+                                    val isVerified = match != null
+                                    val peer = resolvedUid?.let { latestPeerStates[it] }
+                                    val box = face.boundingBox
+                                    val lmPts = landmarkTypes.mapNotNull { type ->
+                                        face.getLandmark(type)?.position?.let { pt ->
+                                            (pt.x / imgW).coerceIn(0f, 1f) to (pt.y / imgH).coerceIn(0f, 1f)
+                                        }
+                                    }
+                                    fun contourPts(type: Int) = face.getContour(type)?.points.orEmpty().map { pt ->
+                                        (pt.x / imgW).coerceIn(0f, 1f) to (pt.y / imgH).coerceIn(0f, 1f)
+                                    }
+                                    TrackedFaceMarker(
+                                        uid = resolvedUid,
+                                        displayName = peer?.displayName ?: if (resolvedUid != null) "خصم" else "غير معروف",
+                                        isVerifiedMatch = isVerified,
+                                        confidence = match?.confidence ?: 0f,
+                                        hp = peer?.hp ?: 100L,
+                                        maxHp = peer?.maxHp ?: 100L,
+                                        alive = peer?.alive ?: true,
+                                        shieldActive = peer?.shieldActive ?: false,
+                                        healingActive = peer?.healingActive ?: false,
+                                        left = (box.left.toFloat() / imgW).coerceIn(0f, 1f),
+                                        top = (box.top.toFloat() / imgH).coerceIn(0f, 1f),
+                                        right = (box.right.toFloat() / imgW).coerceIn(0f, 1f),
+                                        bottom = (box.bottom.toFloat() / imgH).coerceIn(0f, 1f),
+                                        imageAspect = imgAspect,
+                                        landmarks = lmPts,
+                                        faceOvalPoints = contourPts(FaceContour.FACE),
+                                        leftEyePoints = contourPts(FaceContour.LEFT_EYE),
+                                        rightEyePoints = contourPts(FaceContour.RIGHT_EYE),
+                                        mouthPoints = contourPts(FaceContour.UPPER_LIP_TOP) + contourPts(FaceContour.LOWER_LIP_BOTTOM).reversed()
+                                    )
+                                }
+                                if (markers.isNotEmpty()) {
+                                    trackedFaces = markers
+                                    lastFaceSeenAtMs = System.currentTimeMillis()
+                                }
+
+                                val best = faces.mapNotNull { face ->
+                                    FaceIdentity.template(face)?.let { t ->
+                                        FaceIdentity.identify(t, candidates, bodyBoost)?.let { m -> m to t }
+                                    }
+                                }.maxByOrNull { it.first.confidence }
+                                if (best != null) {
+                                    faceVotes.add(best.first.uid)
+                                    while (faceVotes.size > 5) faceVotes.removeAt(0)
+                                    if (faceVotes.count { it == best.first.uid } >= 3) {
+                                        identifiedUid = best.first.uid
+                                        identifiedConfidence = best.first.confidence
+                                        lastFaceMatchAt = System.currentTimeMillis()
+                                        if (best.first.confidence >= 0.78f) {
+                                            candidates[best.first.uid]?.let {
+                                                localFaceTemplates[best.first.uid] = FaceIdentity.blend(it, best.second, 0.05f)
+                                            }
+                                        }
+                                    }
+                                    val myTemplate = latestPeerStates[myUid]?.faceTemplate ?: ""
+                                    if (!selfTemplateUpdated && myTemplate.isNotBlank()) {
+                                        val selfMatch = FaceIdentity.identify(best.second, mapOf(myUid to myTemplate))
+                                        if (selfMatch != null && selfMatch.distance < 0.05f && selfMatch.confidence > 0.70f) {
+                                            selfTemplateUpdated = true
+                                            onFaceTemplateUpdated(FaceIdentity.blend(myTemplate, best.second, 0.05f))
+                                        }
+                                    }
+                                } else {
+                                    faceVotes.add("")
+                                    while (faceVotes.size > 5) faceVotes.removeAt(0)
+                                    if (System.currentTimeMillis() - lastFaceMatchAt > 2500L) identifiedUid = null
+                                }
+                            }
+                            .addOnCompleteListener { proxy.close() }
+                    }
+                }
+            }
+    }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -391,28 +553,75 @@ fun PvpArenaScreen(
             if (blindOverlayAlpha > 0f) blindOverlayAlpha = flashBlindAlpha(System.currentTimeMillis() - flashBlindStartedAtMs) // exactly 3s, see FlashBlind.kt
             if (shakeIntensity > 0f) shakeIntensity = (shakeIntensity - 2.2f).coerceAtLeast(0f)
             if (shieldActiveMs > 0L) { shieldActiveMs = (shieldActiveMs - dt).coerceAtLeast(0L); if (shieldActiveMs == 0L) shieldHp = 0 }; val shieldTargetAlpha = if (shieldActiveMs > 0L && shieldHp > 0) 1f else 0f; val shieldFadeStep = (dt / 350f).coerceIn(0f, 1f); shieldVisualAlpha = if (shieldVisualAlpha < shieldTargetAlpha) minOf(shieldTargetAlpha, shieldVisualAlpha + shieldFadeStep) else maxOf(shieldTargetAlpha, shieldVisualAlpha - shieldFadeStep)
+            if (trackedFaces.isNotEmpty() && now - lastFaceSeenAtMs > 650L) {
+                trackedFaces = emptyList()
+            }
+            if (optimisticPeerHp.isNotEmpty()) {
+                val pruned = optimisticPeerHp.filterValues { now < it.second }
+                if (pruned.size != optimisticPeerHp.size) optimisticPeerHp = pruned
+            }
         }
     }
 
     val fovHalf = if (isAds) 42f / currentWeapon.adsZoom else 42f
 
-    // Determine if center crosshair is locked onto an opponent body or head
+    // Sync live tracked face markers with latest authoritative or optimistic HP & status
+    val nowForHud = System.currentTimeMillis()
+    val displayTrackedFaces = remember(trackedFaces, peerStates, optimisticPeerHp, nowForHud) {
+        trackedFaces.map { marker ->
+            val uid = marker.uid
+            val peer = uid?.let { peerStates[it] }
+            val optEntry = uid?.let { optimisticPeerHp[it] }?.takeIf { nowForHud < it.second }
+            if (peer != null) {
+                marker.copy(
+                    displayName = peer.displayName,
+                    hp = optEntry?.first ?: peer.hp,
+                    maxHp = peer.maxHp,
+                    alive = peer.alive,
+                    shieldActive = peer.shieldActive,
+                    healingActive = peer.healingActive
+                )
+            } else if (optEntry != null) {
+                marker.copy(hp = optEntry.first)
+            } else {
+                marker
+            }
+        }
+    }
+    val liveTrackedOpponentUids = remember(displayTrackedFaces) {
+        displayTrackedFaces.mapNotNull { it.uid }.toSet()
+    }
+
+    // Determine if center crosshair is locked onto a live detected face first,
+    // then fall back seamlessly to spatial OpponentBodyCard targeting.
     var lockedTarget: Triple<RoomPlayerState, Boolean, Float>? = null
-    for ((_, peer, anchorYaw) in opponents) {
+    for (face in displayTrackedFaces) {
+        val faceUid = face.uid ?: continue
+        val peer = opponents.firstOrNull { it.first == faceUid }?.second
+            ?: RoomPlayerState(userId = faceUid, displayName = face.displayName, hp = face.hp, maxHp = face.maxHp, alive = face.alive, shieldActive = face.shieldActive)
         if (!peer.alive) continue
-        val dYaw = SpatialOrientationEngine.shortestAngleDelta(orientation.yawDeg, anchorYaw)
-        val dPitch = (peer.pitchDeg.toFloat() * 0.25f) - orientation.pitchDeg
-        if (abs(dYaw) <= 9.5f && abs(dPitch) <= 22f) {
-            val headBounds = peer.bodyBounds.split(",").mapNotNull { it.toFloatOrNull() }.takeIf { it.size >= 8 }
-        val isHeadshot = if (headBounds != null) {
-            val headCx = (headBounds[4] + headBounds[6]) / 2f
-            val headCy = (headBounds[5] + headBounds[7]) / 2f
-            val headHalfW = (headBounds[6] - headBounds[4]) / 2f
-            val headHalfH = (headBounds[7] - headBounds[5]) / 2f
-            abs(dYaw - (headCx - 0.5f) * 18f) <= headHalfW * 18f + 2f && abs(dPitch + (0.5f - headCy) * 28f) <= headHalfH * 28f + 1.5f
-        } else dPitch <= -6.5f || (dPitch <= -4.5f && abs(dYaw) <= 3.2f)
-            lockedTarget = Triple(peer, isHeadshot, dYaw)
+        if (isCrosshairInsideFace(face, cameraViewW, cameraViewH)) {
+            lockedTarget = Triple(peer, true, 0f)
             break
+        }
+    }
+    if (lockedTarget == null) {
+        for ((_, peer, anchorYaw) in opponents) {
+            if (!peer.alive) continue
+            val dYaw = SpatialOrientationEngine.shortestAngleDelta(orientation.yawDeg, anchorYaw)
+            val dPitch = (peer.pitchDeg.toFloat() * 0.25f) - orientation.pitchDeg
+            if (abs(dYaw) <= 9.5f && abs(dPitch) <= 22f) {
+                val headBounds = peer.bodyBounds.split(",").mapNotNull { it.toFloatOrNull() }.takeIf { it.size >= 8 }
+                val isHeadshot = if (headBounds != null) {
+                    val headCx = (headBounds[4] + headBounds[6]) / 2f
+                    val headCy = (headBounds[5] + headBounds[7]) / 2f
+                    val headHalfW = (headBounds[6] - headBounds[4]) / 2f
+                    val headHalfH = (headBounds[7] - headBounds[5]) / 2f
+                    abs(dYaw - (headCx - 0.5f) * 18f) <= headHalfW * 18f + 2f && abs(dPitch + (0.5f - headCy) * 28f) <= headHalfH * 28f + 1.5f
+                } else dPitch <= -6.5f || (dPitch <= -4.5f && abs(dYaw) <= 3.2f)
+                lockedTarget = Triple(peer, isHeadshot, dYaw)
+                break
+            }
         }
     }
 
@@ -515,9 +724,15 @@ fun PvpArenaScreen(
                 soundFx.playHeadshotKill()
             }
             val estDmg = if (peer.shieldActive) (rawDmg - 60).coerceAtLeast(0) else rawDmg
-            if (peer.hp - estDmg <= 0) {
+            val prevHp = optimisticPeerHp[peer.userId]?.takeIf { now < it.second }?.first ?: peer.hp
+            val nextHp = (prevHp - estDmg).coerceAtLeast(0L)
+            optimisticPeerHp = optimisticPeerHp + (peer.userId to (nextHp to (now + 950L)))
+            lastDamagePop = peer.userId to "-$estDmg"
+            val lastKillAt = lastKillSentAt[peer.userId] ?: 0L
+            if (nextHp <= 0L && now - lastKillAt > 2500L) {
+                lastKillSentAt = lastKillSentAt + (peer.userId to now)
                 kills += 1
-                                            matchPoints += 1L
+                matchPoints += 1L
                 matchScore += 100L
                 killFeed.add(
                     KillFeedEntry(
@@ -606,6 +821,7 @@ fun PvpArenaScreen(
             val density = LocalDensity.current
 
             opponents.forEach { (_, peer, anchorYaw) ->
+                if (peer.userId in liveTrackedOpponentUids) return@forEach
                 val dYaw = SpatialOrientationEngine.shortestAngleDelta(orientation.yawDeg, anchorYaw)
                 val dPitch = (peer.pitchDeg.toFloat() * 0.25f) - orientation.pitchDeg
                 if (abs(dYaw) <= fovHalf * 1.15f) {
@@ -650,6 +866,18 @@ fun PvpArenaScreen(
                 }
             }
         }
+
+        // Live AR face tracking brackets, contour outlines, landmark dots & HP bar
+        LiveFaceTargetOverlay(
+            faces = displayTrackedFaces,
+            lockedUid = lockedTarget?.first?.userId,
+            lastDamagePop = lastDamagePop,
+            onViewportMeasured = { w, h ->
+                cameraViewW = w
+                cameraViewH = h
+            },
+            modifier = Modifier.fillMaxSize()
+        )
 
         // First-person weapon & crosshair + laser + tracers
         FirstPersonWeaponAndReticle(
