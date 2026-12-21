@@ -42,8 +42,8 @@ service cloud.firestore {
         (!('facePhotoBase64' in data) || (data.facePhotoBase64 is string && data.facePhotoBase64.size() <= 120000)) &&
         (!('bodyIdSignature' in data) || (data.bodyIdSignature is string && data.bodyIdSignature.size() <= 32)) &&
         (!('bodyBounds' in data) || (data.bodyBounds is string && data.bodyBounds.size() <= 120)) &&
-        data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 100000000 &&
-        data.droneHighScore is int && data.droneHighScore >= 0 && data.droneHighScore <= 10000000 &&
+        (!('faceTemplate' in data) || (data.faceTemplate is string && data.faceTemplate.size() == 0)) && data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 100000000 &&
+        (!('faceTemplate' in data) || (data.faceTemplate is string && data.faceTemplate.size() <= 12000)) && data.droneHighScore is int && data.droneHighScore >= 0 && data.droneHighScore <= 10000000 &&
         data.pvpKills is int && data.pvpKills >= 0 && data.pvpKills <= 1000000 &&
         data.pvpDeaths is int && data.pvpDeaths >= 0 && data.pvpDeaths <= 1000000 &&
         data.pvpWins is int && data.pvpWins >= 0 && data.pvpWins <= 1000000 &&
@@ -81,8 +81,8 @@ service cloud.firestore {
         (!('bodyIdSignature' in data) || (data.bodyIdSignature is string && data.bodyIdSignature.size() <= 32)) &&
         (!('bodyBounds' in data) || (data.bodyBounds is string && data.bodyBounds.size() <= 120)) &&
         data.rankTier in ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'LEGEND'] &&
-        data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 100000000 &&
-        data.droneHighScore is int && data.droneHighScore >= 0 && data.droneHighScore <= 10000000 &&
+        (!('faceTemplate' in data) || (data.faceTemplate is string && data.faceTemplate.size() == 0)) && data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 100000000 &&
+        (!('faceTemplate' in data) || (data.faceTemplate is string && data.faceTemplate.size() <= 12000)) && data.droneHighScore is int && data.droneHighScore >= 0 && data.droneHighScore <= 10000000 &&
         data.pvpKills is int && data.pvpKills >= 0 && data.pvpKills <= 1000000 &&
         data.pvpWins is int && data.pvpWins >= 0 && data.pvpWins <= 1000000 &&
         data.matchesPlayed is int && data.matchesPlayed >= 0 && data.matchesPlayed <= 1000000 &&
@@ -115,7 +115,7 @@ service cloud.firestore {
         (!('facePhotoBase64' in data) || (data.facePhotoBase64 is string && data.facePhotoBase64.size() == 0)) &&
         (!('bodyIdSignature' in data) || (data.bodyIdSignature is string && data.bodyIdSignature.size() <= 32)) &&
         (!('bodyBounds' in data) || (data.bodyBounds is string && data.bodyBounds.size() <= 120)) &&
-        data.weaponId is string && data.weaponId.size() >= 1 && data.weaponId.size() <= 40 &&
+        (!('faceTemplate' in data) || (data.faceTemplate is string && data.faceTemplate.size() <= 12000)) && data.weaponId is string && data.weaponId.size() >= 1 && data.weaponId.size() <= 40 &&
         (!('shieldActive' in data) || data.shieldActive is bool) &&
         (!('quickEmote' in data) || (data.quickEmote is string && data.quickEmote.size() <= 24)) &&
         (!('emoteAtEpochMs' in data) || (data.emoteAtEpochMs is int && data.emoteAtEpochMs >= 0)) &&
@@ -138,7 +138,7 @@ service cloud.firestore {
         data.attackerName is string && data.attackerName.size() >= 1 && data.attackerName.size() <= 30 &&
         data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
         data.attackerUid != data.targetUid &&
-        data.weaponId is string && data.weaponId.size() >= 1 && data.weaponId.size() <= 40 &&
+        (!('faceTemplate' in data) || (data.faceTemplate is string && data.faceTemplate.size() <= 12000)) && data.weaponId is string && data.weaponId.size() >= 1 && data.weaponId.size() <= 40 &&
         data.hitZone in ['HEAD', 'BODY', 'FLASH'] &&
         data.damage is int && data.damage >= 0 && data.damage <= 150 &&
         data.createdAt is timestamp && data.createdAt <= request.time;
