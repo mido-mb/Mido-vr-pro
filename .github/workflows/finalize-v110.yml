@@ -27,7 +27,7 @@ jobs:
           n = s.count(') { Column(horizontalAlignment'); print('stray', n); assert n == 2
           s = s.replace(') { Column(horizontalAlignment', 'Column(horizontalAlignment')
           print('faceTemplate.isBlank', s.count('profile.faceTemplate.isBlank'))
-          assert s.count('profile.faceTemplate.isBlank') == 1
+          assert s.count('profile.faceTemplate.isBlank') == 2
           sp.write_text(s)
           mp = pathlib.Path('app/src/main/java/com/example/MainActivity.kt')
           m = mp.read_text(); old = 'AppScreen.HOME -> HomeScreen( AppScreen.HOME -> HomeScreen('
