@@ -189,7 +189,7 @@ fun PvpArenaScreen(
 
     // Tactical Gadgets: Flashbang & Energy Shield
     var flashCooldownSec by remember { mutableIntStateOf(0) }
-    var blindOverlayAlpha by remember { mutableFloatStateOf(0f) }
+    var blindOverlayAlpha by remember { mutableFloatStateOf(0f) }; var flashBlindStartedAtMs by remember { mutableLongStateOf(0L) }
     var sendFlashPulseAlpha by remember { mutableFloatStateOf(0f) }
     var shieldActiveMs by remember { mutableLongStateOf(0L) }
     var shieldCooldownSec by remember { mutableIntStateOf(0) }
@@ -264,7 +264,7 @@ fun PvpArenaScreen(
                     }
 
                     if (hit.hitZone == "FLASH") {
-                        blindOverlayAlpha = 1f
+                        flashBlindStartedAtMs = System.currentTimeMillis(); blindOverlayAlpha = flashBlindAlpha(0L)
                         shakeIntensity = 10f
                         lastAttackerLabel = "⚡ ${hit.attackerName} أعمى رؤيتك!"
                         soundFx.playFlashbang()
@@ -387,7 +387,7 @@ fun PvpArenaScreen(
             if (damageFlash > 0f) damageFlash = (damageFlash - 0.10f).coerceAtLeast(0f)
             if (damageDirAlpha > 0f) damageDirAlpha = (damageDirAlpha - 0.06f).coerceAtLeast(0f)
             if (sendFlashPulseAlpha > 0f) sendFlashPulseAlpha = (sendFlashPulseAlpha - 0.12f).coerceAtLeast(0f)
-            if (blindOverlayAlpha > 0f) blindOverlayAlpha = (blindOverlayAlpha - 0.017f).coerceAtLeast(0f) // ~3s fade
+            if (blindOverlayAlpha > 0f) blindOverlayAlpha = flashBlindAlpha(System.currentTimeMillis() - flashBlindStartedAtMs) // exactly 3s, see FlashBlind.kt
             if (shakeIntensity > 0f) shakeIntensity = (shakeIntensity - 2.2f).coerceAtLeast(0f)
             if (shieldActiveMs > 0L) shieldActiveMs = (shieldActiveMs - dt).coerceAtLeast(0L)
         }
@@ -704,7 +704,7 @@ fun PvpArenaScreen(
         }
 
         // Blinded by opponent's Flashbang (~3s smooth fade)
-        if (blindOverlayAlpha > 0.02f) {
+        if (blindOverlayAlpha > 0f) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
