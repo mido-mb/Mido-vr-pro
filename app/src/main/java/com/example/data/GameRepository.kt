@@ -361,6 +361,16 @@ class GameRepository(
         ).filterValues { it != null }
         try {
             docRef.set(payload).await()
+            // Public mirror for the website: display name + score ONLY.
+            runCatching {
+                db.collection("publicLeaderboard").document(uid).set(
+                    mapOf(
+                        "displayName" to sanitizeDisplayName(profile.displayName),
+                        "totalPoints" to profile.totalPoints,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
         db.collection("publicProfiles").document(uid).set(
             mapOf(
                 "userId" to uid,
