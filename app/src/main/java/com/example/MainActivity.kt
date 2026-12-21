@@ -187,7 +187,7 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
     val isMandatoryUpdate by viewModel.isMandatoryUpdate.collectAsStateWithLifecycle()
     val showOptionalUpdate by viewModel.showOptionalUpdate.collectAsStateWithLifecycle()
 
-    var currentScreen by remember { mutableStateOf(AppScreen.HOME) }; var facePromptShown by remember(profile.uid) { mutableStateOf(false) }; LaunchedEffect(profile.uid, profile.faceTemplate) { if (!facePromptShown && profile.uid.isNotBlank() && profile.faceTemplate.isBlank() && currentScreen == AppScreen.HOME) { facePromptShown = true; currentScreen = AppScreen.FACE_REGISTRATION } }
+    var currentScreen by remember { mutableStateOf(AppScreen.HOME) }; var facePromptShown by remember { mutableStateOf(false) }
     var selectedDroneMode by remember { mutableStateOf(DroneGameMode.WAVES) }
     val todayKey = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
     val prefs = remember(context) { context.getSharedPreferences("mido_vr_daily", Context.MODE_PRIVATE) }
@@ -279,7 +279,7 @@ private fun AuthenticatedAppShell(viewModel: GameViewModel) {
                             onFireFlashbang = { targetUid, weaponId ->
                                 viewModel.fireFlashbang(targetUid, weaponId)
                             },
-                            onConsumeHit = { viewModel.consumeHit(it) },
+                            onConsumeHit = { viewModel.consumeHit(it) }, onFaceTemplateUpdated = { viewModel.updateFaceTemplateGradually(it) },
                             onFinishMatch = { wUid, wName -> viewModel.finishActiveMatch(wUid, wName) },
                             onRecordOutcome = { k, d, won -> viewModel.recordPvpResult(k, d, won) },
                             onRematch = {
